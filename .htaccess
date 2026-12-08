@@ -1,3 +1,4 @@
+# CFW: inicio
 RewriteEngine On
 IndexIgnore *
 Options -Indexes
@@ -38,7 +39,7 @@ RewriteRule ^admin/?$ /index.php
 
 RewriteRule ^login/logout/?$ /index.php?uno=login&dos=logout
 RewriteRule ^login/?$ /index.php?uno=login
+# CFW: fin
 
-
-
-
+# Reglas del sitio
+#El sitio solo escribe debajo de esta línea; lo de arriba es de CFW y se actualiza con él.

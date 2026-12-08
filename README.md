@@ -33,7 +33,13 @@ Una petición se traduce en clase, método y hasta dos argumentos:
 
 Son accesibles por URL los métodos públicos de la página y de sus clases intermedias (como `AdminHelper`), no los de `AppConf`, `App` ni `Page`, ni los que se llaman como uno de `Page`, ni los estáticos ni los que empiezan por `__` (ver «Páginas» en [DESARROLLO.md](DESARROLLO.md)). Los POST exigen un token CSRF válido.
 
-El `.htaccess` raíz solo define las rutas `/admin/...`, `/login` y `/login/logout` (con o sin barra final), además de `/404/`, que pinta la página de error. Las rutas `/admin/...` admiten de uno a cuatro segmentos no vacíos, con o sin barra final; con más dan 404. Cualquier ruta con `//` (un segmento vacío) da 404, salvo lo que ya da 403 (`cfw/`, `config/`, `data/`, los archivos ocultos...). Otra URL pública, como `/contacto`, necesita su propia regla anclada en ese fichero (`^contacto/?$`) o usar `index.php?uno=contacto`.
+El `.htaccess` raíz solo define las rutas `/admin/...`, `/login` y `/login/logout` (con o sin barra final), además de `/404/`, que pinta la página de error. Las rutas `/admin/...` admiten de uno a cuatro segmentos no vacíos, con o sin barra final; con más dan 404. Cualquier ruta con `//` (un segmento vacío) da 404, salvo lo que ya da 403 (`cfw/`, `config/`, `data/`, los archivos ocultos...). Otra URL pública, como `/contacto`, se añade como indica el párrafo siguiente o usa `index.php?uno=contacto`.
+
+El `.htaccess` raíz tiene dos zonas: lo que va entre `# CFW: inicio` y `# CFW: fin` es de CFW y se actualiza con él; lo propio del sitio va debajo de `# Reglas del sitio`. Para añadir una URL pública, como `/contacto`:
+1. Escribe su regla, anclada, debajo de `# Reglas del sitio`: `RewriteRule ^contacto/?$ /index.php?uno=contacto`.
+2. Crea la página en `cfw/specific/pages/contacto.php`.
+
+Las reglas del sitio se aplican después de las de CFW: no pueden quitar los 403 ni el 404 de las rutas con `//`, y una regla anclada a `/login`, `/login/logout` o `/admin/...` no cambia adónde llevan. Pero esas reglas de CFW no llevan `[L]`: una regla del sitio que coincida con `index.php`, como `^index\.php$` o el patrón genérico, se aplica también tras ellas. Para cambiar una página de CFW se usa `cfw/specific/pages/`. Un patrón genérico, como `RewriteRule ^([^/]+)/?$ /index.php?uno=$1`, coincide también con `index.php` y da 500 por un bucle de redirecciones internas en las rutas de un segmento y en las de CFW (`/login`, `/admin/...`): escribe una regla por URL.
 
 ## Qué se puede redefinir en `specific`
 
@@ -49,7 +55,7 @@ El `.htaccess` raíz solo define las rutas `/admin/...`, `/login` y `/login/logo
 En `templates/` la sustitución es del fichero entero; en `pages/`, `class/` y `orm/`, la clase propia redefine solo lo que cambia si hereda de su base. No hay carga automática de clases nuevas: ver «Dónde va cada cosa» en [DESARROLLO.md](DESARROLLO.md).
 
 ## Qué queda fuera de `specific`
-Cada proyecto también adapta estos ficheros, que no están en `specific`: `config/config.ini`, el `.htaccess` raíz, `db.sql`, `css/`, `js/` e `img/`. Al actualizar CFW en un proyecto hay que revisarlos a mano (ver [MIGRACION.md](MIGRACION.md)). `data/`, en la raíz, guarda lo que escribe la aplicación; su contenido no se versiona, salvo su `.htaccess`. La configuración del servidor, `config/config-servidor.ini`, la escribe la persona, va en `config/`, donde Apache solo puede leer, y tampoco se versiona.
+Cada proyecto también adapta estos ficheros, que no están en `specific`: `config/config.ini`, la zona del sitio del `.htaccess` raíz (debajo de `# Reglas del sitio`), `db.sql`, `css/`, `js/` e `img/`. Al actualizar CFW en un proyecto hay que revisarlos a mano (ver [MIGRACION.md](MIGRACION.md)). Lo que va entre `# CFW: inicio` y `# CFW: fin` en el `.htaccess` raíz es de CFW y el sitio no lo cambia (ver «Enrutamiento»). `data/`, en la raíz, guarda lo que escribe la aplicación; su contenido no se versiona, salvo su `.htaccess`. La configuración del servidor, `config/config-servidor.ini`, la escribe la persona, va en `config/`, donde Apache solo puede leer, y tampoco se versiona.
 
 La configuración va en dos archivos de `config/`, y el segundo pisa al primero clave a clave: `config/config.ini` lleva los valores de CFW y del sitio que son iguales en todos los servidores, lo edita el sitio y se versiona con él; y `config/config-servidor.ini` es lo de cada servidor y lo secreto (base de datos, `urlbase`, `desarrollo`...), es opcional, no se versiona y Apache solo lo lee. Las claves que falten en ambos toman un valor por defecto del código o, si no lo tienen, se avisan en el log. Ver «Puesta en marcha» en [INSTALACION.md](INSTALACION.md).
 
