@@ -51,11 +51,13 @@ Las reglas del sitio se aplican después de las de CFW: no pueden quitar los 403
 | `templates/` | Sustituye a la plantilla con la misma ruta. |
 | `lang/<código>/` | Se fusiona clave a clave con los textos de `general`, con prioridad sobre ellos dentro del mismo idioma. |
 | `utils/functions.php` | Se carga además del de `general`. |
+| `includes.php` | Si existe, se carga después de las clases, ORM y bases de páginas de CFW, para cargar una vez las clases, ORM y librerías propias. CFW no lo trae. |
+| `sql/` | Cambios de esquema del sitio, `001-<descripción>.sql`…, aplicados a mano y en orden. `db.sql` es el de CFW. |
 
-En `templates/` la sustitución es del fichero entero; en `pages/`, `class/` y `orm/`, la clase propia redefine solo lo que cambia si hereda de su base. No hay carga automática de clases nuevas: ver «Dónde va cada cosa» en [DESARROLLO.md](DESARROLLO.md).
+En `templates/` la sustitución es del fichero entero; en `pages/`, `class/` y `orm/`, la clase propia redefine solo lo que cambia si hereda de su base. Las clases nuevas no se cargan solas: se cargan en `includes.php` o en la página que las use (ver «Dónde va cada cosa» en [DESARROLLO.md](DESARROLLO.md)).
 
 ## Qué queda fuera de `specific`
-Cada proyecto también adapta estos ficheros, que no están en `specific`: `config/config.ini`, la zona del sitio del `.htaccess` raíz (debajo de `# Reglas del sitio`) y `db.sql`. Al actualizar CFW en un proyecto hay que revisarlos a mano (ver [MIGRACION.md](MIGRACION.md)). Lo que va entre `# CFW: inicio` y `# CFW: fin` en el `.htaccess` raíz es de CFW y el sitio no lo cambia (ver «Enrutamiento»).
+Cada proyecto también adapta estos ficheros, que no están en `specific`: `config/config.ini` y la zona del sitio del `.htaccess` raíz (debajo de `# Reglas del sitio`). Al actualizar CFW en un proyecto hay que revisarlos a mano (ver [MIGRACION.md](MIGRACION.md)). `db.sql` es el esquema de CFW y el sitio no lo cambia: sus tablas y cambios de esquema propios van en `cfw/specific/sql/` (ver «Datos» en [DESARROLLO.md](DESARROLLO.md)). Lo que va entre `# CFW: inicio` y `# CFW: fin` en el `.htaccess` raíz es de CFW y el sitio no lo cambia (ver «Enrutamiento»).
 
 Los estáticos de CFW están en `css/cfw/`, `js/cfw/` e `img/cfw/`, y el sitio no los cambia. El resto de `css/`, `js/` e `img/` es del sitio: CFW solo trae sus `index.php`, así que lo que el sitio cree ahí no choca con CFW al actualizar.
 - `css/sitio.css` y `js/sitio.js`, si existen, se cargan en todas las páginas después de los de CFW, con un `?v=` que cambia al modificarlos.

@@ -15,16 +15,6 @@ if(file_exists($s_path.'specific/utils/functions.php')){
 	require_once($s_path.'specific/utils/functions.php');
 }//if
 
-if(file_exists($s_path.'specific/utils/PHPMailer.php')){
-	require_once($s_path.'specific/utils/PHPMailer.php');
-	require_once($s_path.'specific/utils/SMTP.php');
-}//if
-
-/*
-if(file_exists($s_path.'specific/utils/mpdf/mpdf.php')){
-	require_once($s_path.'specific/utils/mpdf/mpdf.php');
-}//if*/
-
 $a_clases = array('AppConf','App','Msession','Cifrado','GestorIdiomas','Bbdd','Template','Page',
 				'PaginaAdmin','PaginaUsuario','Error','Orm','Form','AdminHelper');
 
@@ -53,6 +43,11 @@ $a_paginas = array('main','login','cuenta','users','idiomas','errorpage');
 foreach($a_paginas as $archivo){
 	require_once($s_path.'general/pages/base/'.$archivo.'CFW.php');
 }//foreach
+
+//Lo propio del sitio, después de todo lo de CFW: sus clases pueden heredar de las de CFW.
+if(file_exists($s_path.'specific/includes.php')){
+	require_once($s_path.'specific/includes.php');
+}//if
 
 
 function my_require_once($nombre){

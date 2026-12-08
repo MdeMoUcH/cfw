@@ -46,6 +46,7 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
 - `cfw/.htaccess`, `config/.htaccess` y `data/.htaccess`, nuevos (`Require all denied`): cópialos también. Son la segunda barrera del código, de `config/config-servidor.ini`, con los datos de la base de datos, y de la clave privada, si el `.htaccess` raíz pierde sus reglas. CFW solo carga `cfw/` desde PHP, así que no bloquea nada que el sitio necesite.
 - `.gitignore`: añade `config/config-servidor.ini`, `data/*` y `!data/.htaccess`.
 - `db.sql`:
+  - Pasa a ser solo el esquema de CFW, y el sitio no lo cambia. Si el sitio había añadido a `db.sql` tablas, columnas o datos propios, pásalos a `cfw/specific/sql/` como `001-<descripción>.sql`, `002-<descripción>.sql`… (ver «Datos» en [DESARROLLO.md](DESARROLLO.md)) y, en el `git merge`, toma el `db.sql` de CFW. Las BD que ya existen los tienen: no los vuelvas a aplicar en ellas, solo en las instalaciones nuevas, después de `db.sql`.
   - La columna `pass` debe ser al menos `varchar(255)`.
   - `usuarios` tiene la columna generada nueva `email_activo` (el email si `borrado = 0`, y si no `NULL`), con un índice `UNIQUE`, y `email` pasa a tener un índice normal: el email no se repite entre los usuarios no borrados, y el de un usuario borrado se puede reutilizar. En la BD de cada servidor:
     1. Busca los duplicados entre los usuarios no borrados, con `SELECT email, COUNT(*) FROM usuarios WHERE borrado = 0 GROUP BY email HAVING COUNT(*) > 1;`. Las mayúsculas cuentan como iguales.
@@ -181,6 +182,17 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
   - Un `Form` propio copiado en `cfw/specific/class/` no recibe nada de esto, si no hereda de `FormCFW`.
 - Ids nuevos: cada opción de `radio`, `checkbox` y `checkbox_dinamico` pasa de `id="<name>"`, repetido, a `id="<name>_<n>"` (`n` desde 1, en el orden de `opciones`); las casillas del listado de `AdminHelper`, de `elementos[]` a `elemento_<id>`; y el selector de idioma de `cuenta`, de `fk_idioma` a `fk_idioma_<código>`. Los `name` no cambian. Un JS o CSS propio que buscara `#<name>` de un radio o una casilla debe usar el id nuevo o `[name=…]`. `checkbox_single` conserva `id="<name>"`.
 - `AdminHelper::form` guarda las opciones de `select_dinamico` y `select_dinamico_desactivado`, y lee `value` y marca `checked` de `checkbox_single`, en la clave del campo en `campos_form`, no en una entrada con su `name`. Si la clave y el `name` no coinciden, el formulario ya no pinta la fila separadora vacía de más que salía antes, y la casilla de `checkbox_single` sale marcada cuando el valor guardado coincide con su `value`.
+- `cfw/includes.php` ya no carga `cfw/specific/utils/PHPMailer.php` ni `SMTP.php`, y se quita el bloque comentado de mPDF. Un sitio que use PHPMailer o mPDF los carga en `cfw/specific/includes.php`, nuevo, que CFW carga si existe (ver «Dónde va cada cosa» en [DESARROLLO.md](DESARROLLO.md)):
+  ```php
+  <?php
+  require_once __DIR__.'/utils/PHPMailer.php';
+  require_once __DIR__.'/utils/SMTP.php';
+  ```
+  y, para mPDF, `require_once __DIR__.'/utils/mpdf/mpdf.php';`.
+  - Si el sitio había descomentado o cambiado ese bloque en `cfw/includes.php`, el merge da conflicto: toma la versión de CFW y pasa la carga a `cfw/specific/includes.php`.
+  - PHPMailer se carga ahora después de `specific/utils/functions.php`, no antes: un `functions.php` que lo use al cargarse, y no dentro de una función, falla.
+  - Un `cfw/specific/includes.php` que el sitio ya tuviera con otro fin se carga ahora en cada petición: renómbralo.
+  - Los cambios de esquema propios del sitio tienen ahora su sitio en `cfw/specific/sql/` (ver «Datos» en [DESARROLLO.md](DESARROLLO.md)).
 
 ### Plantillas y portada
 - Las plantillas ya no admiten PHP incrustado por `eval`.

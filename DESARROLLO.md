@@ -4,7 +4,7 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 ## Dónde va cada cosa
 - Un sitio no cambia `cfw/general/`, `cfw/includes.php`, `cfw/index.php`, `index.php`, `css/cfw/`, `js/cfw/`, `img/cfw/` ni la zona de CFW del `.htaccess` raíz (entre `# CFW: inicio` y `# CFW: fin`): son de CFW. Al actualizar, `git merge` fusiona los cambios de CFW con los del sitio, y cada cambio del sitio en esos ficheros acaba en un conflicto (ver «Actualizar un sitio» en [INSTALACION.md](INSTALACION.md)).
 - Lo propio va en `cfw/specific/`, que CFW trae solo con los `index.php` de protección: lo que el sitio cree ahí no choca con CFW al actualizar. La configuración no va aquí, sino en `config/` (ver «Configuración»).
-- El sitio adapta también ficheros fuera de `specific`, que sí pueden dar conflictos: `config/config.ini`, la zona del sitio del `.htaccess` raíz (debajo de `# Reglas del sitio`) y `db.sql` (ver «Qué queda fuera de `specific`» en [README.md](README.md)).
+- El sitio adapta también ficheros fuera de `specific`, que sí pueden dar conflictos: `config/config.ini` y la zona del sitio del `.htaccess` raíz, debajo de `# Reglas del sitio` (ver «Qué queda fuera de `specific`» en [README.md](README.md)). `db.sql` es de CFW: las tablas y cambios de esquema del sitio van en `cfw/specific/sql/` (ver «Datos»).
 - Los estáticos propios van en `css/`, `js/` e `img/`, fuera de sus carpetas `cfw/`, y no chocan con CFW al actualizar:
   - El CSS propio va en `css/sitio.css` y el JS en `js/sitio.js`. Si existen, se cargan en todas las páginas, también en el login y en la administración, después de los de CFW. El `?v=` lo pone CFW y cambia al modificarlos. `sitio.js` se carga en `<head>`, antes del `<body>`: lo que toque la página debe esperar a `DOMContentLoaded`.
   - `sitio.js` no puede depender de jQuery ni de Prototype: jQuery solo se carga en `/login`, y Prototype solo en el listado de `AdminHelper`.
@@ -15,9 +15,16 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 - Cada carpeta de `specific` actúa de una forma (ver «Qué se puede redefinir en `specific`» en [README.md](README.md)):
   - `pages/`: una página con el nombre de una de `general` la sustituye, y su clase hereda de la base de `general` para redefinir solo lo que cambia (ver «Redefinir una página de `general`»); una nueva se añade.
   - `templates/`: un fichero con la misma ruta que uno de `general` lo sustituye entero; uno nuevo se añade.
-  - `class/` y `orm/`: solo los de la lista fija de `cfw/includes.php` (las clases de `cfw/general/class/` y los ORM `Usuarios` y `DinamicOrm`). El fichero del sitio sustituye al de `general`, y su clase hereda de la base de `general` para redefinir solo lo que cambia (ver el punto siguiente). Una clase o un ORM nuevos no se cargan solos: la página que los use hace `require_once` de su ruta.
+  - `class/` y `orm/`: solo los de la lista fija de `cfw/includes.php` (las clases de `cfw/general/class/` y los ORM `Usuarios` y `DinamicOrm`). El fichero del sitio sustituye al de `general`, y su clase hereda de la base de `general` para redefinir solo lo que cambia (ver el punto siguiente). Una clase o un ORM nuevos no se cargan solos: se cargan en `includes.php` (ver más abajo) o con `require_once` de su ruta en la página que los use.
   - `lang/<código>/`: no se copia nada. Los textos se fusionan clave a clave con los de `general` (ver «Textos»), y basta con poner las claves que cambian.
   - `utils/functions.php`: se carga además del de `general`, no lo sustituye. Definir en él una función que ya existe en `general` da un error fatal.
+  - `includes.php`: opcional, CFW no lo trae. Si existe, `cfw/includes.php` lo carga en cada petición, también por CLI, después de `specific/utils/functions.php` y de las clases, los ORM y las bases de páginas de CFW (y de los que redefina el sitio):
+    - Sirve para hacer una sola vez el `require_once` de las clases, los ORM y las librerías propias (por ejemplo PHPMailer), con rutas a partir de `__DIR__` (`require_once __DIR__.'/orm/Noticias.php';`). Sus clases pueden heredar de `Orm`, `Page`, `AdminHelper`, etc.
+    - Solo declara y carga: no debe producir salida ni usar la sesión, la configuración o la BD al cargarse, porque corre antes de `new AppConf()`, de la sesión y del CSRF. Se ejecuta en ámbito global: mejor no crear variables ahí.
+    - No carga páginas: cada página va en su archivo de `pages/`, y el router solo la despacha si su clase está declarada ahí.
+    - Sus clases no pueden usar nombres reservados (ver [MIGRACION.md](MIGRACION.md)).
+    - Sigue valiendo hacer el `require_once` en la página que usa la clase.
+  - `sql/`: los cambios de esquema del sitio (ver «Datos»).
 - **Redefinir una clase de `class/` u `orm/`.** Cada clase de la lista tiene en `general` una base con todo el código y una clase pública vacía que hereda de ella. El sitio declara en `cfw/specific/class/<Clase>.php` (u `orm/<Orm>.php`) la clase pública heredando de la base, y redefine solo lo que cambia:
   - `class AppConf extends AppConfCFW`, y así `App`, `Msession`, `Cifrado`, `GestorIdiomas`, `Bbdd`, `Template`, `Page`, `Orm`, `Form`, `AdminHelper`, `Usuarios` y `DinamicOrm` con `<Clase>CFW`.
   - `Error.php` declara `class ErrorCFW extends ErrorBaseCFW`: `ErrorCFW` ya es el nombre público, porque `Error` es una clase de PHP.
@@ -138,7 +145,7 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 - Una clave nueva se añade en todos los idiomas del sitio. La que falte en uno sale en `lang_default`.
 
 ## Datos
-- Un modelo es una clase en `cfw/specific/orm/` que hereda de `Orm` y, en su constructor, después de `parent::__construct()`, define `tabla`, `campos` y, si se va a usar con `AdminHelper`, `campos_form`. `includes.php` no la carga: la página que la use hace `require_once` de su ruta.
+- Un modelo es una clase en `cfw/specific/orm/` que hereda de `Orm` y, en su constructor, después de `parent::__construct()`, define `tabla`, `campos` y, si se va a usar con `AdminHelper`, `campos_form`. `cfw/includes.php` no la carga: hazlo en `cfw/specific/includes.php` o con `require_once` de su ruta en la página que la use.
 - `campos` es un array `columna => tipo`, del que solo cuentan las claves: es la lista blanca de columnas que escriben `insert` y `update`, que descartan las demás. Aun así, no les pases `$_POST` entero si la tabla tiene columnas que el formulario no debe tocar, como un tipo de usuario: pasa un array con lo que toca, como `cuenta` con el email.
 - Columnas que el `Orm` da por hechas:
   - `id`, numérico y `AUTO_INCREMENT`: casi todos los métodos filtran por la columna `id`, también `update` y `delete`. `primarykey` solo la usan `eliminarFila` y `updateField`, y `update` para no escribirla. Usa `id` como clave primaria. Sin `AUTO_INCREMENT`, un alta de `AdminHelper` crea la fila, pero no guarda sus subidas ni sus categorías: avisa en rojo y deja una línea `CFW:` en el log. Nunca usa el id de la URL.
@@ -157,6 +164,12 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 - No hay consultas preparadas. Un id pasa por `filtroId()`, un texto por `filtro()`, y un nombre de columna o un orden se comprueba contra `campos`. `getAllWhere()` recibe SQL literal: nunca datos del usuario sin filtrar.
 - `select()` y los `get...` que devuelven filas dan `false` tanto sin filas como con error: para distinguirlo, mira `$orm->errores`, que recoge también el fallo de conexión. `getUltimos`, `buscar`, `getByCat`, `getByCatOrdenAZ`, `getCatById`, `getCategoriasByFkId` y `getLastByUser` devuelven `true` o `false` y dejan las filas en `$orm->resultado`.
 - Cada objeto `Orm` abre su conexión: ciérrala con `cerrar()` al terminar.
+- **Cambios de esquema del sitio en `cfw/specific/sql/`**: tablas propias, `ALTER` y datos iniciales.
+  - Un archivo por cada cambio de esquema del sitio, con su propia secuencia, independiente de la versión de CFW: `001-<descripción>.sql`, `002-<descripción>.sql`…
+  - Se aplican a mano y en orden en cada BD: en una instalación nueva, todos después de `db.sql`; en un servidor existente, los que aún no tenga. CFW no lleva la cuenta de cuáles están aplicados.
+  - `db.sql` sigue siendo el esquema de CFW, y sus cambios entre versiones están en [MIGRACION.md](MIGRACION.md).
+  - La carpeta ya está protegida por estar dentro de `cfw/` (403).
+  - Se versionan: nada de contraseñas reales.
 
 ## Administración con `AdminHelper`
 - Una página que herede de `AdminHelper` da listado, alta, edición, vista, borrado y edición en la tabla de un `Orm`. Define `class` (el ORM), `slug` (el nombre de la página), `titulo`, `singular` y, si hacen falta, `template`, `template_listado`, `template_single`, `slug_admin`, `paginacion`, `categorias`, `categorias_orm`, `config_name`, `extensiones_permitidas` e `img_max_pixeles`. Se redefinen como `protected`: `private` da un error fatal.
@@ -224,7 +237,7 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 - Copiar entera en `cfw/specific/class/` u `orm/` una clase de la lista en lugar de heredar de su base (`FormCFW`, `PageCFW`…): la copia pierde las correcciones de CFW y, en `Form`, los ids únicos y el escapado.
 - Copiar entera en `cfw/specific/pages/` una página de `general` (`main`, `users`…) en lugar de heredar de su base (`mainCFW`, `usersCFW`…): la copia pierde las correcciones de CFW.
 - Escribir un `"` en un `.ini` de idioma, que lo invalida entero, o un `;` en un valor sin comillas.
-- Crear un ORM o una clase en `specific` y no hacer el `require_once`.
+- Crear un ORM o una clase en `specific` y no hacer el `require_once` en la página ni cargarlo en `cfw/specific/includes.php`.
 - Definir en `specific/utils/functions.php` una función que ya existe en `general`: error fatal.
 - Cambiar `cfw/general/` en el sitio: cada cambio choca con los de CFW al actualizar.
 - Olvidar al actualizar CFW las claves nuevas de `config/config.ini` que lista [MIGRACION.md](MIGRACION.md).
