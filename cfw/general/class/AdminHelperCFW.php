@@ -94,16 +94,16 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 			
 			$tpl_aux = new Template("listado_pro");
 			$tpl_aux->vars["confirmar_borrado_json"] = json_js(t("text_confirmar_borrado"));
-			$tpl_aux->vars["editfield_url_json"] = json_js($this->config["urlbase"]."admin/".$this->slug."/editfield");
-			$tpl_aux->vars["error_edicion_json"] = json_js(t("text_hubo_error"));
-			$tpl_aux->vars["error_conexion_json"] = json_js(t("text_edicion_sin_conexion"));
-			$tpl_aux->vars["sesion_caducada_json"] = json_js(t("text_sesion_caducada"));
+			$tpl_aux->vars["editfield_url"] = escapar($this->config["urlbase"]."admin/".$this->slug."/editfield");
+			$tpl_aux->vars["error_edicion"] = escapar(t("text_hubo_error"));
+			$tpl_aux->vars["error_conexion"] = escapar(t("text_edicion_sin_conexion"));
+			$tpl_aux->vars["sesion_caducada"] = escapar(t("text_sesion_caducada"));
+			$tpl_aux->vars["texto_guardar"] = escapar(t("text_guardar"));
+			$tpl_aux->vars["texto_cancelar"] = escapar(t("text_cancelar"));
 			$tpl_aux->vars["elementos"] = $tpl->vars["content"];
 			$tpl->vars["content"] = $tpl_aux->get();
 			
-			$this->add_include("js",$this->config["urlbase"]."js/cfw/prototype-1.7.3.js");
-			$this->add_include("js",$this->config["urlbase"]."js/cfw/tablekit.js");
-			$this->add_include("js",$this->config["urlbase"]."js/cfw/tablekit-cfw.js?v=1");
+			$this->add_include("js",$this->config["urlbase"]."js/cfw/tabla.js?v=1");
 		}else{
 			$tpl->vars["content"] = $this->titulo;
 			$tpl->vars["content"] = t("text_no_hay_elemento",array("elemento" => $this->singular));
@@ -169,7 +169,13 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		$tplmsg = new Template("html/p_color");
 		
 		if($save != "" && @$_SERVER["REQUEST_METHOD"] === "POST"){
-			if($orm->insert($this->quitarDesactivados($orm,$_POST))){
+			$a_datos = $this->quitarDesactivados($orm,$_POST);
+			if($this->emailUsuarioNoValido($orm,$a_datos,true)){
+				$b_insert_error = true;
+				$tplmsg->vars["color"] = "Red";
+				$tplmsg->vars["text"] = t("text_email_incorrecto");
+				$s_msg .= $tplmsg->get();
+			}elseif($orm->insert($a_datos)){
 				$id_aux = (int)mysqli_insert_id($orm->conexion);
 				
 				$tplmsg->vars["text"] = "";
@@ -332,7 +338,12 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 					$this->niapa_checkboxes($campo);
 				}
 			}
-			if($orm->update($this->quitarDesactivados($orm,$_POST),$id)){
+			$a_datos = $this->quitarDesactivados($orm,$_POST);
+			if($this->emailUsuarioNoValido($orm,$a_datos,false)){
+				$tplmsg->vars["color"] = "Red";
+				$tplmsg->vars["text"] = t("text_email_incorrecto");
+				$s_msg = $tplmsg->get();
+			}elseif($orm->update($a_datos,$id)){
 				$tplmsg->vars["color"] = "Green";
 				$tplmsg->vars["text"] = t("text_elemento_actualizado",array("Elemento" => ucfirst((string)$this->singular)));
 					
@@ -403,7 +414,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		$s_campo = @$_POST["field"];
 		$valor = @$_POST["value"];
 		$id = @$_POST["id"];
-		//La contraseña solo se cambia desde un formulario que la envíe cifrada (Page::leerPassCifradas); TableKit no puede.
+		//La contraseña solo se cambia desde un formulario que la envíe cifrada (Page::leerPassCifradas); la edición en línea no puede.
 		if(!is_string($s_campo) || $s_campo === "pass"){
 			$this->rechazarEdicion(t("text_campo_no_valido"));
 			exit;
@@ -427,6 +438,11 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		if(in_array($s_campo,(array)$orm->checkbox_singles,true) && $valor !== "0" && $valor !== "1"){
 			$orm->cerrar();
 			$this->rechazarEdicion(t("text_valor_no_valido"));
+			exit;
+		}
+		if($this->emailUsuarioNoValido($orm,array($s_campo => $valor),false)){
+			$orm->cerrar();
+			$this->rechazarEdicion(t("text_email_incorrecto"));
 			exit;
 		}
 		
@@ -483,6 +499,18 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 			}
 		}
 		return $a_datos;
+	}
+	
+	
+	//Con Usuarios, un email que se va a escribir debe tener formato válido; en el alta, también si falta.
+	protected function emailUsuarioNoValido($orm,$a_datos,$b_alta){
+		if(!($orm instanceof Usuarios)){
+			return false;
+		}
+		if(!array_key_exists("email",$a_datos)){
+			return $b_alta;
+		}
+		return !email_valido($a_datos["email"]);
 	}
 	
 	

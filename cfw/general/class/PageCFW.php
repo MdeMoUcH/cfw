@@ -35,7 +35,7 @@ class PageCFW extends App
 		$this->vars["body"] = "";
 		
 		//$this->add_include("css",$this->config["urlbase"]."css/cfw/style.css");
-		$this->add_include("css",$this->config["urlbase"]."css/cfw/tablas.css?v=2");
+		$this->add_include("css",$this->config["urlbase"]."css/cfw/tablas.css?v=3");
 	}//fun __construct
 	
 	

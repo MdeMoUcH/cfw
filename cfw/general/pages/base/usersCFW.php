@@ -49,15 +49,27 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 		$a_pag = $this->datosPaginacion($orm,$pag,$this->paginacion);
 		$users = $orm->getAllPaginado($a_pag["pagina"],$a_pag["por_pagina"]);
 		if($users){
-			$tpl->vars["content"] = "";
+			$s_filas = "";
 			foreach($users as $user){
-				//meter en template ¿o qué? majo...
-				$tpl->vars["content"] .= "<p><b><a href='".$this->config["urlbase"]."admin/users/id/".$user["id"]."'>".escapar($user["email"])."</a></b>";
+				$tplfila = new Template("element_usuarios_listado");
+				$tplfila->vars["urlbase"] = $this->config["urlbase"];
+				$tplfila->vars["id"] = escapar($user["id"]);
+				$tplfila->vars["email"] = escapar($user["email"]);
+				$tplfila->vars["tipo"] = escapar(t((string)$user["fk_tipo_usuario"] === "1" ? "text_tipo_admin" : "text_tipo_usuario"));
+				$tplfila->vars["estado"] = escapar(t((string)$user["activo"] === "1" ? "text_activo" : "text_inactivo"));
+				$tplfila->vars["fecha"] = escapar($user["fecha"]);
+				$tplfila->vars["ultimo_acceso"] = escapar($user["ultimo_acceso"]);
+				$tplfila->vars["visitas"] = escapar($user["visitas"]);
+				$tplfila->vars["acciones"] = "";
 				if($this->session->isUserAdmin()){
-					$tpl->vars["content"] .= "&nbsp;-&nbsp;<a href='".$this->config["urlbase"]."admin/users/edit/".$user["id"]."'>".t("text_editar")."</a>";
+					$tplfila->vars["acciones"] = "<a href='".$this->config["urlbase"]."admin/users/edit/".$user["id"]."'>".t("text_editar")."</a>";
 				}
-				$tpl->vars["content"] .= "</p>";
+				$s_filas .= $tplfila->get();
 			}
+			$tpllista = new Template("usuarios_listado");
+			$tpllista->vars["filas"] = $s_filas;
+			$tpl->vars["content"] = $tpllista->get();
+			$this->add_include("js",$this->config["urlbase"]."js/cfw/tabla.js?v=1");
 		}else{
 			$tpl->vars["content"] = t("text_no_hay_usuarios");
 		}

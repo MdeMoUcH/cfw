@@ -58,6 +58,14 @@ table {
 	border-collapse: collapse;
 	table-layout: fixed;
 }
+/* Ancha en móvil: se desplaza en vez de partir el texto */
+.tabla_desplazable {
+	overflow-x: auto;
+}
+.tabla_desplazable > table {
+	table-layout: auto;
+	overflow-wrap: normal;
+}
 
 
 
@@ -106,6 +114,31 @@ tr.roweven {
 .nosort {
 	cursor: default;
 }
+th.sortcol > button {
+	border: 0;
+	background: none;
+	padding: 0;
+	margin: 0;
+	width: 100%;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+th.sortcol > button:focus-visible, td.celda-editable:focus-visible {
+	outline: 2px solid #1E90FF;
+	outline-offset: -2px;
+}
+td.celda-editable {
+	cursor: text;
+}
+td.celda-editable form {
+	margin: 0;
+	white-space: nowrap;
+}
+td.celda-editable form input {
+	max-width: 60%;
+}
 
 .urg1, .urg2, .urg3, .urg4, .urg5 {
 	padding: 3px;
@@ -128,17 +161,4 @@ tr.roweven {
 }
 .urg5 {
 	background-color: Red;
-}
-
-th.resize-handle-active {
-	cursor: e-resize;
-}
-
-div.resize-handle {
-	cursor: e-resize;
-	width: 2px;
-	border-right: 1px dashed #1E90FF;
-	position:absolute;
-	top:0;
-	left:0;
 }
