@@ -6,14 +6,16 @@
 	
 	<meta http-equiv="Content-Type" content="text/html; charset={charset}" />
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<link rel="icon" type="image/svg+xml" href="{urlbase}img/favicon.svg">
+	<link rel="icon" type="image/svg+xml" href="{urlbase}{favicon}">
 	
-	<link rel="stylesheet" type="text/css" href="{urlbase}css/style.css?v=4" >
+	<link rel="stylesheet" type="text/css" href="{urlbase}css/cfw/style.css?v=4" >
 	<style type="text/css">
 		{css}
 	</style>
+	{css_sitio}
 	
 	{js}
+	{js_sitio}
 	
 	{analytics}
 	

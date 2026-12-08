@@ -14,7 +14,7 @@ Header always set Referrer-Policy "strict-origin-when-cross-origin" "expr=-z res
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
 RewriteRule ^cfw(/|$) - [F,NC,L]
 RewriteRule ^(config|data)(/|$) - [F,NC,L]
-RewriteRule \.(ini|sql|tpl|md)$ - [F,NC,L]
+RewriteRule \.(ini|sql|tpl|md|ejemplo)$ - [F,NC,L]
 #Una ruta con // (segmento vacío) da 404; solo en la petición original, no en el ErrorDocument ni tras reescribir.
 RewriteCond %{ENV:REDIRECT_STATUS} ^$
 RewriteCond %{THE_REQUEST} ^\S+\s+(?:[a-z][a-z0-9+.-]*://[^/?\s]*)?/(?:[^?\s]*/)?/ [NC]

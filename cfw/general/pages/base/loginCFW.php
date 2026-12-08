@@ -17,12 +17,12 @@ abstract class loginCFW extends Page{
 	
 	
 	function init(){
-		$this->add_include("js",$this->config["urlbase"]."js/jquery-4.0.0.min.js");
+		$this->add_include("js",$this->config["urlbase"]."js/cfw/jquery-4.0.0.min.js");
 		$tpljs = new Template("html/js_var");
 		$tpljs->vars["nombre"] = "text_rellena_ambos_campos";
 		$tpljs->vars["valor"] = json_js(t("text_rellena_ambos_campos"));
 		$this->vars["js"] .= $tpljs->get();
-		$this->add_include("js",$this->config["urlbase"]."js/main.js?v=3");
+		$this->add_include("js",$this->config["urlbase"]."js/cfw/main.js?v=3");
 		
 		$s_msg = "";
 		$b_logueado = false;

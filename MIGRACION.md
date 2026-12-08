@@ -35,13 +35,13 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
   - Los puntos siguientes son lo que cambia en la zona de CFW respecto a 1.x, para reconocer qué reglas del sitio venían de CFW. Donde dicen «cópiala», basta con tomar la zona de CFW entera.
   - El bloque `<IfModule mod_headers.c>` de las cabeceras de seguridad es nuevo: cópialo y activa `mod_headers` (ver «Requisitos» en [INSTALACION.md](INSTALACION.md)). Sin el módulo no da error, pero los estáticos y los errores de Apache quedan sin esas cabeceras.
   - Apache solo pone cada cabecera si la respuesta no la trae ya.
-  - Responde 403 a los archivos ocultos (salvo `.well-known`), a todo `cfw/`, `config/` y `data/`, y a los `.ini`, `.sql`, `.tpl` y `.md`. La regla de `config` y `data`, `RewriteRule ^(config|data)(/|$) - [F,NC,L]`, va después de la de `cfw`: cópiala. Un sitio con una carpeta pública `config/` o `data/` deja de servirla y tiene que renombrarla.
+  - Responde 403 a los archivos ocultos (salvo `.well-known`), a todo `cfw/`, `config/` y `data/`, y a los `.ini`, `.sql`, `.tpl`, `.md` y `.ejemplo`, con `RewriteRule \.(ini|sql|tpl|md|ejemplo)$ - [F,NC,L]`: cópiala. Un archivo público del sitio terminado en `.ejemplo` deja de servirse y tiene que cambiar de nombre. La regla de `config` y `data`, `RewriteRule ^(config|data)(/|$) - [F,NC,L]`, va después de la de `cfw`: cópiala. Un sitio con una carpeta pública `config/` o `data/` deja de servirla y tiene que renombrarla.
   - `<Files .htaccess>` pasa a `<Files ".htaccess">` con `Require all denied`, en lugar de `order allow,deny` y `deny from all`, que necesitaban `mod_access_compat`.
   - Se quita la regla que redirigía `/uploads` a `http://localhost/`. Si tu sitio guarda en `uploads/` archivos que no deben descargarse, llévalos fuera de la raíz web o bloquéalos con su propia regla en la zona del sitio (por ejemplo, `RewriteRule ^uploads(/|$) - [F,NC,L]`).
   - Se quitan las reglas de `/login/register` y `/login/restorepassword`, que no tenían método.
   - Las reglas de `/login`, `/login/logout` y `/admin` se anclan: `^login/logout/?$`, `^login/?$` y `^admin/?$`. Antes, `/loginfoo`, `/login/<otra cosa>`, `/login/logout/<otra cosa>` y `/adminfoo` caían en ellas; ahora dan 404. Cópialas, y si una URL propia dependía de esas coincidencias, dale su regla.
   - Las reglas de `/admin` pasan de `(.*)` a `([^/]+)`, con `/?$` al final: admiten de uno a cuatro segmentos no vacíos, con o sin barra final. Cópialas. `/admin/a/b/c/d/e`, que antes perdía la `e`, da 404, y una URL propia con más de cuatro segmentos bajo `/admin` necesita su regla. Con barra final, los argumentos que faltan llegan como `null` en lugar de `""` (ver «Páginas» en [DESARROLLO.md](DESARROLLO.md)). Llevan además el flag `[B]`, que escapa cada segmento al pasarlo a la query: un `%26` o un `%3D` en la URL ya no añade parámetros (`/admin/users%26uno%3Dx` da 404 en lugar de abrir `x`), un `+` llega como `+` y no como espacio, y un espacio (`%20`) llega como espacio en lugar de dar 403.
-  - Regla nueva, después de las de 403: una ruta con `//` (un segmento vacío) da 404 en todo el sitio, también en `/admin//x`, `//login` o `/css//style.css`, que antes Apache fusionaba con una sola barra. Cópiala con sus dos `RewriteCond`: mira `%{THE_REQUEST}`, porque Apache fusiona las barras antes del `.htaccess`, y no actúa en la redirección interna del `ErrorDocument`. Si el sitio genera URL con `//` (por ejemplo, un `urlbase` con barra y una barra más en la plantilla), corrígelas.
+  - Regla nueva, después de las de 403: una ruta con `//` (un segmento vacío) da 404 en todo el sitio, también en `/admin//x`, `//login` o `/css//cfw/style.css`, que antes Apache fusionaba con una sola barra. Cópiala con sus dos `RewriteCond`: mira `%{THE_REQUEST}`, porque Apache fusiona las barras antes del `.htaccess`, y no actúa en la redirección interna del `ErrorDocument`. Si el sitio genera URL con `//` (por ejemplo, un `urlbase` con barra y una barra más en la plantilla), corrígelas.
 - `LICENSE`, nuevo: CFW se distribuye con la licencia MIT. Si el sitio tiene su propio `LICENSE`, git da un conflicto al fusionar: conserva el de CFW y pon la licencia del sitio en otro archivo.
 - `cfw/.htaccess`, `config/.htaccess` y `data/.htaccess`, nuevos (`Require all denied`): cópialos también. Son la segunda barrera del código, de `config/config-servidor.ini`, con los datos de la base de datos, y de la clave privada, si el `.htaccess` raíz pierde sus reglas. CFW solo carga `cfw/` desde PHP, así que no bloquea nada que el sitio necesite.
 - `.gitignore`: añade `config/config-servidor.ini`, `data/*` y `!data/.htaccess`.
@@ -57,7 +57,27 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
   - Un `INSERT INTO usuarios VALUES (...)` sin lista de columnas da el error 1136 por la columna nueva: pon la lista de columnas.
   - Restaurar a mano un usuario borrado (`borrado = 0`) da el error 1062 si otro usuario activo tiene ya su email.
   - Con `utf8mb4` en MyISAM, o en InnoDB con `ROW_FORMAT=COMPACT`, un `varchar(255)` es demasiado largo para los índices de `email` y `email_activo` («key too long»): acorta las columnas o usa InnoDB `DYNAMIC`.
-- `css/`, `js/` e `img/`.
+- Los estáticos de CFW pasan a `css/cfw/`, `js/cfw/` e `img/cfw/`, que el sitio no cambia. El resto de `css/`, `js/` e `img/` es del sitio.
+  - Rutas que cambian respecto a 1.x:
+    - Pasan a `css/cfw/`: `css/style.css` y `css/tablas.css`.
+    - Pasan a `img/cfw/`: `img/up.gif` e `img/down.gif`.
+    - Pasan a `js/cfw/`: `js/main.js` y `js/tablekit.js`.
+    - Desaparecen `js/jquery-1.7.1.min.js`, `js/md5.js` y `js/prototype.js`, sustituidos por `js/cfw/jquery-4.0.0.min.js` y `js/cfw/prototype-1.7.3.js`.
+    - Son nuevos `js/cfw/forge-1.4.2.min.js`, `js/cfw/cifrado.js`, `js/cfw/tablekit-cfw.js` e `img/cfw/favicon.svg`.
+    - `robots.txt` pasa a `robots.txt.ejemplo`.
+  - Qué hace el `git merge`:
+    - Los archivos que el sitio no cambió se mueven o se borran solos.
+    - Si el sitio cambió `css/style.css` o `js/main.js`, git da un conflicto «modify/delete»: pasa sus cambios a `css/sitio.css` o `js/sitio.js` y haz `git rm` del archivo antiguo.
+    - Si cambió `css/tablas.css`, `js/tablekit.js`, `img/up.gif` o `img/down.gif`, git puede llevar esos cambios a `*/cfw/` sin avisar, porque los trata como renombrados. Compruébalo con `git diff 2.0.0 -- css/cfw js/cfw img/cfw`, que no debe mostrar nada. Si muestra algo, pásalo a los archivos del sitio y restaura con `git checkout 2.0.0 -- css/cfw js/cfw img/cfw`.
+  - CSS y JS propios: no edites los archivos de `*/cfw/`. Los cambios van en `css/sitio.css` y `js/sitio.js`, que se cargan en todas las páginas después de los de CFW, si existen. `sitio.js` no puede depender de jQuery ni de Prototype, que solo se cargan en `/login` y en el listado de `AdminHelper` (ver «Dónde va cada cosa» en [DESARROLLO.md](DESARROLLO.md)).
+  - Referencias propias que pasan a las rutas de `cfw/`:
+    - Los `add_include` de las páginas propias, como `js/tablekit-cfw.js` (ahora `js/cfw/tablekit-cfw.js?v=1`), `js/prototype-1.7.3.js` o `js/cifrado.js`.
+    - Las plantillas copiadas. `cascara.tpl` debe tomarse nueva, con `{favicon}`, `{css_sitio}` y `{js_sitio}`, que rellena `Page::show()`: un `Page` copiado o con un `show()` propio no las rellena.
+    - El CSS propio con `url(../img/up.gif)` o `url(../img/down.gif)`.
+  - Icono: se usa `img/favicon.svg` del sitio si existe, y si no, `img/cfw/favicon.svg`.
+  - `robots.txt`:
+    - Si el sitio no lo cambió, el merge lo borra. Créalo de nuevo antes de desplegar con `cp robots.txt.ejemplo robots.txt`, adáptalo y haz commit. El ejemplo bloquea a todos los rastreadores. Sin `robots.txt`, cada petición de un rastreador pasa por la página 404 de PHP.
+    - Si el sitio lo cambió, git da un conflicto «modify/delete»: consérvalo con `git add robots.txt`.
 - Las copias propias de páginas, clases, plantillas y textos en `cfw/specific/`.
 
 ### Peticiones y acceso
@@ -183,8 +203,8 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
 - En `listado_pro.tpl`, la columna de la casilla pasa de 10 a 30 px y la de ID de 30 a 70 px, para que la casilla no tape el número y un id largo no se parta. Actualiza las copias propias.
 
 ### Aspecto
-- `cascara.tpl` lleva `<!DOCTYPE html>`, así que el sitio pasa de modo quirks a modo estándar y cambia el pintado de tablas y alturas de línea. También añade `meta viewport`, `link rel="icon"` a `img/favicon.svg`, el nombre de la cabecera enlazado a la portada y `css/style.css?v=4`. Actualiza las copias de `cfw/specific/templates/cascara.tpl`.
-- `css/style.css` se reescribe. La regla `body` pasa de `tablas.css` a `style.css`, y `tablas.css` se carga con `?v=2`. Fusiona los cambios en el CSS propio del sitio. Clases nuevas: `mensaje`, `mensaje_Red`, `mensaje_Green`, `mensaje_Blue`, `form_cuenta`, `form_salir` y `acciones`. Clase nueva `form_grupo`, para el `fieldset` sin borde de los grupos de `Form`. Reglas nuevas `select:disabled`, que atenúa los selects desactivados, y `#menu .form_salir`, que da al botón «Salir» del menú aspecto de enlace.
+- `cascara.tpl` lleva `<!DOCTYPE html>`, así que el sitio pasa de modo quirks a modo estándar y cambia el pintado de tablas y alturas de línea. También añade `meta viewport`, `link rel="icon"` a `{favicon}`, el nombre de la cabecera enlazado a la portada, `css/cfw/style.css?v=4`, `{css_sitio}` y `{js_sitio}` (ver «Archivos que revisar a mano»). Actualiza las copias de `cfw/specific/templates/cascara.tpl`.
+- `css/style.css` se reescribe y pasa a `css/cfw/style.css`. La regla `body` pasa de `tablas.css` a `style.css`, y `tablas.css` pasa a `css/cfw/tablas.css` y se carga con `?v=2`. Los cambios propios van en `css/sitio.css` (ver «Archivos que revisar a mano»). Clases nuevas: `mensaje`, `mensaje_Red`, `mensaje_Green`, `mensaje_Blue`, `form_cuenta`, `form_salir` y `acciones`. Clase nueva `form_grupo`, para el `fieldset` sin borde de los grupos de `Form`. Reglas nuevas `select:disabled`, que atenúa los selects desactivados, y `#menu .form_salir`, que da al botón «Salir» del menú aspecto de enlace.
 - Plantillas:
   - `usuarios_admin.tpl` y `errores.tpl` pierden las clases `panel-title`, `fondo_claro` y `panel-body`.
   - `usuarios.tpl` y `elements.tpl` usan `h1` para el título.
@@ -197,7 +217,7 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
 - Cada página de `general` pone su `page_title`.
 - Textos: `text_enlace_admin`, `text_enlace_lista`, `text_enlace_nuevo`, `text_salir` y `text_crear_usuario` empiezan con mayúscula, y `text_titulo_form` pasa a «Formulario de {titulo}», lo que cambia también los títulos de los formularios de `AdminHelper`. Hay una clave nueva, `text_titulo_form_usuarios`. En español, `text_confirmar_borrado` pasa a «¿Seguro que quieres borrar el elemento seleccionado?», `text_problema_reintentar` a «Hubo algún problema, vuelve a intentarlo más tarde.» (los dos tutean, como el resto) y `text_si` a «Sí». `text_cuenta_titulo`, `text_cuenta_guardar` y `text_usuario_desconocido` pasan a mayúscula solo inicial: «Cuenta personal», «Guardar datos personales» y «Usuario desconocido» (en inglés, «Personal account», «Save personal details» y «Unknown user»). `text_campo_tipo` pasa a «Tipo de usuario» (en inglés, «User type»). El título de `/admin/cuenta` cambia también en `<title>`. Las claves de `cfw/specific/lang/` siguen ganando.
 - `users` tiene `$titulo_form` para el título del formulario: una subclase que cambie `$titulo` debe cambiarlo también.
-- `img/favicon.svg` es el icono de CFW: cada sitio pone el suyo.
+- `img/cfw/favicon.svg` es el icono de CFW: cada sitio pone el suyo en `img/favicon.svg`, que se usa si existe.
 
 ### Idiomas
 - Los `.ini` de idioma se fusionan por clave: `general` y `specific` de `lang_default`, y encima los del idioma actual. Un `specific/lang/<default>` ya no gana a `general/lang/<idioma>` entero, solo aporta sus claves. `text_error_usuario_mail` pasa a `textos.ini`.
@@ -232,8 +252,8 @@ Cada proyecto adapta estos ficheros, que no están en `specific` y no se actuali
   - Rotar la clave privada también pone los contadores a cero. Sin una clave privada válida, el límite queda desactivado, con una línea `CFW:` en el log.
 
 ### JavaScript
-- El login usa jQuery 4.0.0 (`js/jquery-4.0.0.min.js`); los formularios con contraseña, node-forge 1.4.2 (`js/forge-1.4.2.min.js`) y `js/cifrado.js`; y el listado de `AdminHelper`, Prototype 1.7.3 (`js/prototype-1.7.3.js`) con TableKit 1.3b. Prototype 1.7.3 lleva el aviso CVE-2020-27511 (ReDoS en `stripTags` y `unescapeHTML`), sin parche: no pases datos de usuario a esas funciones.
-- `js/tablekit-cfw.js`, nuevo, corrige TableKit sin tocar `tablekit.js`. Lo carga el listado de `AdminHelper` después de `tablekit.js`; una página propia que use TableKit debe cargarlo también, después de `tablekit.js`:
+- El login usa jQuery 4.0.0 (`js/cfw/jquery-4.0.0.min.js`); los formularios con contraseña, node-forge 1.4.2 (`js/cfw/forge-1.4.2.min.js`) y `js/cfw/cifrado.js`; y el listado de `AdminHelper`, Prototype 1.7.3 (`js/cfw/prototype-1.7.3.js`) con TableKit 1.3b (`js/cfw/tablekit.js`). Prototype 1.7.3 lleva el aviso CVE-2020-27511 (ReDoS en `stripTags` y `unescapeHTML`), sin parche: no pases datos de usuario a esas funciones.
+- `js/cfw/tablekit-cfw.js`, nuevo, corrige TableKit sin tocar `tablekit.js`. Lo carga el listado de `AdminHelper` después de `tablekit.js`, como `js/cfw/tablekit-cfw.js?v=1`; una página propia que use TableKit debe cargarlo también, después de `tablekit.js`:
   - `currency` se detecta con el símbolo (`$ £ ¥ € ¤`) delante o detrás, que en `tablekit.js` había perdido. Ordena por la regla de separadores, sin mirar el idioma: con `.` y `,`, el último es el decimal; con uno solo, es de miles si se repite o le siguen exactamente 3 dígitos (`1.000 €` es mil; un importe con 3 decimales se lee como miles), y si no, decimal.
   - `number` toma el primer número del texto. Con los dos separadores, el último es el decimal; con uno solo, decide el `lang` de `<html>` (con `Intl`; sin él, el punto): en una web en español, `1.5` se ordena como 15. Su detección no cambia.
   - `TableKit.getCellText` devuelve el texto de la celda sin espacios a los lados, también para el editor en línea. Una columna que se detectaba como texto por llevar espacios alrededor puede pasar a su tipo real, y un sitio que esperaba esos espacios ya no los recibe.

@@ -33,7 +33,7 @@ Una petición se traduce en clase, método y hasta dos argumentos:
 
 Son accesibles por URL los métodos públicos de la página y de sus clases intermedias (como `AdminHelper`), no los de `AppConf`, `App` ni `Page`, ni los que se llaman como uno de `Page`, ni los estáticos ni los que empiezan por `__` (ver «Páginas» en [DESARROLLO.md](DESARROLLO.md)). Los POST exigen un token CSRF válido.
 
-El `.htaccess` raíz solo define las rutas `/admin/...`, `/login` y `/login/logout` (con o sin barra final), además de `/404/`, que pinta la página de error. Las rutas `/admin/...` admiten de uno a cuatro segmentos no vacíos, con o sin barra final; con más dan 404. Cualquier ruta con `//` (un segmento vacío) da 404, salvo lo que ya da 403 (`cfw/`, `config/`, `data/`, los archivos ocultos...). Otra URL pública, como `/contacto`, se añade como indica el párrafo siguiente o usa `index.php?uno=contacto`.
+El `.htaccess` raíz solo define las rutas `/admin/...`, `/login` y `/login/logout` (con o sin barra final), además de `/404/`, que pinta la página de error. Las rutas `/admin/...` admiten de uno a cuatro segmentos no vacíos, con o sin barra final; con más dan 404. Cualquier ruta con `//` (un segmento vacío) da 404, salvo lo que ya da 403 (`cfw/`, `config/`, `data/`, los archivos ocultos, los `.ejemplo`...). Otra URL pública, como `/contacto`, se añade como indica el párrafo siguiente o usa `index.php?uno=contacto`.
 
 El `.htaccess` raíz tiene dos zonas: lo que va entre `# CFW: inicio` y `# CFW: fin` es de CFW y se actualiza con él; lo propio del sitio va debajo de `# Reglas del sitio`. Para añadir una URL pública, como `/contacto`:
 1. Escribe su regla, anclada, debajo de `# Reglas del sitio`: `RewriteRule ^contacto/?$ /index.php?uno=contacto`.
@@ -55,7 +55,14 @@ Las reglas del sitio se aplican después de las de CFW: no pueden quitar los 403
 En `templates/` la sustitución es del fichero entero; en `pages/`, `class/` y `orm/`, la clase propia redefine solo lo que cambia si hereda de su base. No hay carga automática de clases nuevas: ver «Dónde va cada cosa» en [DESARROLLO.md](DESARROLLO.md).
 
 ## Qué queda fuera de `specific`
-Cada proyecto también adapta estos ficheros, que no están en `specific`: `config/config.ini`, la zona del sitio del `.htaccess` raíz (debajo de `# Reglas del sitio`), `db.sql`, `css/`, `js/` e `img/`. Al actualizar CFW en un proyecto hay que revisarlos a mano (ver [MIGRACION.md](MIGRACION.md)). Lo que va entre `# CFW: inicio` y `# CFW: fin` en el `.htaccess` raíz es de CFW y el sitio no lo cambia (ver «Enrutamiento»). `data/`, en la raíz, guarda lo que escribe la aplicación; su contenido no se versiona, salvo su `.htaccess`. La configuración del servidor, `config/config-servidor.ini`, la escribe la persona, va en `config/`, donde Apache solo puede leer, y tampoco se versiona.
+Cada proyecto también adapta estos ficheros, que no están en `specific`: `config/config.ini`, la zona del sitio del `.htaccess` raíz (debajo de `# Reglas del sitio`) y `db.sql`. Al actualizar CFW en un proyecto hay que revisarlos a mano (ver [MIGRACION.md](MIGRACION.md)). Lo que va entre `# CFW: inicio` y `# CFW: fin` en el `.htaccess` raíz es de CFW y el sitio no lo cambia (ver «Enrutamiento»).
+
+Los estáticos de CFW están en `css/cfw/`, `js/cfw/` e `img/cfw/`, y el sitio no los cambia. El resto de `css/`, `js/` e `img/` es del sitio: CFW solo trae sus `index.php`, así que lo que el sitio cree ahí no choca con CFW al actualizar.
+- `css/sitio.css` y `js/sitio.js`, si existen, se cargan en todas las páginas después de los de CFW, con un `?v=` que cambia al modificarlos.
+- `img/favicon.svg`, si existe, sustituye al icono de CFW (`img/cfw/favicon.svg`).
+- `robots.txt` es de cada sitio: CFW trae `robots.txt.ejemplo`, que no se sirve (403).
+
+`data/`, en la raíz, guarda lo que escribe la aplicación; su contenido no se versiona, salvo su `.htaccess`. La configuración del servidor, `config/config-servidor.ini`, la escribe la persona, va en `config/`, donde Apache solo puede leer, y tampoco se versiona.
 
 La configuración va en dos archivos de `config/`, y el segundo pisa al primero clave a clave: `config/config.ini` lleva los valores de CFW y del sitio que son iguales en todos los servidores, lo edita el sitio y se versiona con él; y `config/config-servidor.ini` es lo de cada servidor y lo secreto (base de datos, `urlbase`, `desarrollo`...), es opcional, no se versiona y Apache solo lo lee. Las claves que falten en ambos toman un valor por defecto del código o, si no lo tienen, se avisan en el log. Ver «Puesta en marcha» en [INSTALACION.md](INSTALACION.md).
 
@@ -72,7 +79,7 @@ Para añadir un idioma, crea `cfw/general/lang/<código>/textos.ini` (en un siti
 Se guardan con `password_hash` (`PASSWORD_DEFAULT`) y se comprueban con `password_verify`.
 
 **Envío cifrado.** El navegador no envía la contraseña en claro ni en md5:
-- `js/cifrado.js` cifra `1|<nonce>|<campo>|<contraseña>` con RSA-OAEP (SHA-1) y la clave pública del servidor, usando node-forge. El servidor la descifra con openssl y comprueba que el nonce es de su sesión, no ha caducado (30 minutos) y no se ha usado.
+- `js/cfw/cifrado.js` cifra `1|<nonce>|<campo>|<contraseña>` con RSA-OAEP (SHA-1) y la clave pública del servidor, usando node-forge. El servidor la descifra con openssl y comprueba que el nonce es de su sesión, no ha caducado (30 minutos) y no se ha usado.
 - Cada formulario pintado lleva un nonce de un solo uso: un POST capturado no se puede reenviar, y un formulario antiguo o enviado dos veces muestra «formulario caducado». Se guardan los 20 nonces más recientes de cada sesión: abrir más formularios hace caducar los más antiguos.
 - Los campos son del tipo `password_cifrado` de `Form` (o `data-cifrar="<campo>"` en una plantilla). No tienen `name`: si el cifrado falla, no se envía nada. Cómo se usan en una página está en «Sesión y contraseñas» de [DESARROLLO.md](DESARROLLO.md).
 - Sin JavaScript no se puede iniciar sesión, guardar los datos de `cuenta` (también el email, que exige la contraseña actual), cambiar la contraseña ni dar de alta usuarios.
@@ -110,9 +117,9 @@ Los md5 de versiones anteriores se convierten a `password_hash` en el primer log
 - El constructor de cualquier página se ejecuta antes de que `index.php` compruebe el token CSRF: una página no debe procesar POST en su constructor (ver «Páginas» en [DESARROLLO.md](DESARROLLO.md)).
 
 ## Librerías de terceros
-- El login usa jQuery 4.0.0 (`js/jquery-4.0.0.min.js`); los formularios con contraseña, node-forge 1.4.2 (`js/forge-1.4.2.min.js`) y `js/cifrado.js`; y el listado de `AdminHelper`, Prototype 1.7.3 (`js/prototype-1.7.3.js`) con TableKit 1.3b y `js/tablekit-cfw.js`, que corrige sin modificar la librería los tipos `currency` y `number` (importes y números en formato español) y recorta los espacios alrededor del texto de las celdas.
-- node-forge 1.4.2 (`js/forge-1.4.2.min.js`): copia sin modificar de `dist/forge.min.js` del paquete npm `node-forge` 1.4.2 (repositorio `digitalbazaar/forge`), sha256 `52b553e747df79daa5056ff5e4dff37094c7d8a71194efe2b153d7c3f12763ff`. Licencia BSD-3-Clause o GPL-2.0, a elegir.
+- El login usa jQuery 4.0.0 (`js/cfw/jquery-4.0.0.min.js`); los formularios con contraseña, node-forge 1.4.2 (`js/cfw/forge-1.4.2.min.js`) y `js/cfw/cifrado.js`; y el listado de `AdminHelper`, Prototype 1.7.3 (`js/cfw/prototype-1.7.3.js`) con TableKit 1.3b y `js/cfw/tablekit-cfw.js`, que corrige sin modificar la librería los tipos `currency` y `number` (importes y números en formato español) y recorta los espacios alrededor del texto de las celdas.
+- node-forge 1.4.2 (`js/cfw/forge-1.4.2.min.js`): copia sin modificar de `dist/forge.min.js` del paquete npm `node-forge` 1.4.2 (repositorio `digitalbazaar/forge`), sha256 `52b553e747df79daa5056ff5e4dff37094c7d8a71194efe2b153d7c3f12763ff`. Licencia BSD-3-Clause o GPL-2.0, a elegir.
 - jQuery y Prototype no deben cargarse en la misma página.
 
 ## Licencia
-CFW se distribuye con la licencia MIT: ver [LICENSE](LICENSE). Las librerías de `js/` tienen la suya (ver «Librerías de terceros»).
+CFW se distribuye con la licencia MIT: ver [LICENSE](LICENSE). Las librerías de `js/cfw/` tienen la suya (ver «Librerías de terceros»).

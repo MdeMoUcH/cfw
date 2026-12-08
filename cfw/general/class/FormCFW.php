@@ -350,7 +350,7 @@ class FormCFW //extends App
 					$class = "datepicker";
 				break;
 			case "password_cifrado":
-					//Sin name ni value: lo envía cifrado js/cifrado.js (Page::prepararCifrado).
+					//Sin name ni value: lo envía cifrado js/cfw/cifrado.js (Page::prepararCifrado).
 					$tpl = new Template("html/form_row");
 					$s_id = self::idUnico($name);
 					$tpl->vars["title"] = $this->etiqueta($title,$s_id);

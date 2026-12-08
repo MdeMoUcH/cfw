@@ -8,7 +8,7 @@
  ***************/
 
 
-//Clave RSA con la que el navegador cifra las contraseñas (RSA-OAEP con SHA-1, js/cifrado.js).
+//Clave RSA con la que el navegador cifra las contraseñas (RSA-OAEP con SHA-1, js/cfw/cifrado.js).
 class CifradoCFW
 {
 	private static $clave = null;

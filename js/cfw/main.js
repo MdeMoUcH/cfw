@@ -8,7 +8,7 @@ function sendLoginForm(){
 		return;
 	}
 	if($("#nick").val() != "" && $("#pass").val() != ""){
-		//La contraseña sale cifrada (js/cifrado.js); si no se puede, no se envía.
+		//La contraseña sale cifrada (js/cfw/cifrado.js); si no se puede, no se envía.
 		b_login_enviado = cfwEnviarCifrado(document.getElementById("formulario"));
 	}else{
 		devolver_mensaje("<p class='mensaje mensaje_Red' style='color:Red;'>"+text_rellena_ambos_campos+"</p>");

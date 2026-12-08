@@ -34,8 +34,8 @@ class PageCFW extends App
 		//$this->vars["menu"] = $this->get_menu();
 		$this->vars["body"] = "";
 		
-		//$this->add_include("css",$this->config["urlbase"]."css/style.css");
-		$this->add_include("css",$this->config["urlbase"]."css/tablas.css?v=2");
+		//$this->add_include("css",$this->config["urlbase"]."css/cfw/style.css");
+		$this->add_include("css",$this->config["urlbase"]."css/cfw/tablas.css?v=2");
 	}//fun __construct
 	
 	
@@ -180,8 +180,8 @@ class PageCFW extends App
 			$tpljs->vars["valor"] = json_js($valor);
 			$this->vars["js"] .= $tpljs->get();
 		}//foreach
-		$this->add_include("js",$this->config["urlbase"]."js/forge-1.4.2.min.js");
-		$this->add_include("js",$this->config["urlbase"]."js/cifrado.js?v=2");
+		$this->add_include("js",$this->config["urlbase"]."js/cfw/forge-1.4.2.min.js");
+		$this->add_include("js",$this->config["urlbase"]."js/cfw/cifrado.js?v=2");
 		
 		$tpl->vars["text"] = t("text_requiere_javascript");
 		return "<noscript>".$tpl->get()."</noscript>";
@@ -357,6 +357,21 @@ class PageCFW extends App
 		}//if
 		
 		$this->vars["urlbase"] = $this->config["urlbase"];
+		//Estáticos del sitio, si existen: los mira PHP para no dar un 404 en cada página.
+		$s_path = $this->config["pathbase"];
+		$this->vars["favicon"] = is_file($s_path."img/favicon.svg") ? "img/favicon.svg" : "img/cfw/favicon.svg";
+		$this->vars["css_sitio"] = "";
+		if(is_file($s_path."css/sitio.css") && is_readable($s_path."css/sitio.css"))
+		{
+			$this->vars["css_sitio"] = '<link rel="stylesheet" type="text/css" href="'.escapar($this->config["urlbase"].'css/sitio.css?v='.filemtime($s_path."css/sitio.css")).'" >';
+		}//if
+		$this->vars["js_sitio"] = "";
+		if(is_file($s_path."js/sitio.js") && is_readable($s_path."js/sitio.js"))
+		{
+			$tpl_js = new Template("html/js");
+			$tpl_js->vars["ruta"] = escapar($this->config["urlbase"]."js/sitio.js?v=".filemtime($s_path."js/sitio.js"));
+			$this->vars["js_sitio"] = $tpl_js->get();
+		}//if
 		//Con un actual() redefinido, <html lang> solo lleva un código como los de disponibles().
 		$s_lang = GestorIdiomas::actual();
 		if(!is_string($s_lang) || !preg_match('/^[a-z]{2}$/D', $s_lang))

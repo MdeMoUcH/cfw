@@ -101,9 +101,9 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 			$tpl_aux->vars["elementos"] = $tpl->vars["content"];
 			$tpl->vars["content"] = $tpl_aux->get();
 			
-			$this->add_include("js",$this->config["urlbase"]."js/prototype-1.7.3.js");
-			$this->add_include("js",$this->config["urlbase"]."js/tablekit.js");
-			$this->add_include("js",$this->config["urlbase"]."js/tablekit-cfw.js");
+			$this->add_include("js",$this->config["urlbase"]."js/cfw/prototype-1.7.3.js");
+			$this->add_include("js",$this->config["urlbase"]."js/cfw/tablekit.js");
+			$this->add_include("js",$this->config["urlbase"]."js/cfw/tablekit-cfw.js?v=1");
 		}else{
 			$tpl->vars["content"] = $this->titulo;
 			$tpl->vars["content"] = t("text_no_hay_elemento",array("elemento" => $this->singular));

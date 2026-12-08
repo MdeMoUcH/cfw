@@ -97,11 +97,11 @@ tr.roweven {
 }
 .sortasc {
 	background-color: #DDFFAC;
-	background-image: url(../img/up.gif);
+	background-image: url(../../img/cfw/up.gif);
 }
 .sortdesc {
 	background-color: #B9DDFF;
-	background-image: url(../img/down.gif);
+	background-image: url(../../img/cfw/down.gif);
 }
 .nosort {
 	cursor: default;
