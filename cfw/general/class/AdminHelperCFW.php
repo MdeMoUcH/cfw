@@ -300,6 +300,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 					$orm_aux = new DinamicOrm();
 					$orm_aux->setTabla($campo["tabla"]);
 					$orm_aux->getAll();
+					$orm_aux->cerrar();
 					$a_opciones = array();
 					foreach($orm_aux->resultado as $opcion){
 						if(@$opcion["name"] != ""){
@@ -313,7 +314,8 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 			}elseif(@$campo["type"] == "checkbox_single"){
 				$valor_actual = isset($a_values[$campo["name"]]) ? $a_values[$campo["name"]] : null;
 				$valor_campo = isset($orm->campos_form[$clave]["value"]) ? $orm->campos_form[$clave]["value"] : null;
-				if($valor_actual == $valor_campo){
+				//Sin fila ni envío no se marca: null == null daría true en el alta.
+				if($valor_actual !== null && $valor_actual == $valor_campo){
 					$orm->campos_form[$clave]["checked"] = true;
 				}
 			}
@@ -341,6 +343,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 						$a_cat_values[$categoria["fk_id_categoria"]] = $categoria["fk_id_categoria"];
 					}
 				}
+				$cat->cerrar();
 			}
 			
 			$a_campos["categorias"] = array("title" => t("text_categorias"),
@@ -438,6 +441,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 					$s_msg .= $tplmsg->get();
 				}
 			}
+			$orm->cerrar();
 		}
 		
 		$this->form("",$id,$s_msg,$a_buttons);
@@ -465,7 +469,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		}else{
 			$tpl->vars["content"] = t("text_borrado_ko",array("elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
 		}
-		
+		$orm->cerrar();
 		
 		$this->show($tpl);
 	}
@@ -714,29 +718,6 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 	//Archivos o categorías enviados en el alta.
 	protected function hayAsociados(){
 		return $this->hayArchivoEnviado() || (@$this->categorias && isset($_POST["categorias"]));
-	}
-	
-	
-	protected function hayArchivoEnviado(){
-		foreach($_FILES as $file){
-			if($this->archivoEnviado($file)){
-				return true;
-			}
-		}
-		return false;
-	}
-	
-	
-	//Un campo múltiple (name[]) trae error como array: vacío si todos son UPLOAD_ERR_NO_FILE.
-	protected function archivoEnviado($file){
-		$a_errores = (array)@$file["error"];
-		$b_enviado = false;
-		array_walk_recursive($a_errores,function($error) use (&$b_enviado){
-			if($error !== UPLOAD_ERR_NO_FILE){
-				$b_enviado = true;
-			}
-		});
-		return $b_enviado;
 	}
 	
 	

@@ -291,6 +291,29 @@ class PageCFW extends App
 	}//fun seQuedariaSinAcceso
 	
 	
+	protected function hayArchivoEnviado(){
+		foreach($_FILES as $file){
+			if($this->archivoEnviado($file)){
+				return true;
+			}
+		}
+		return false;
+	}//fun hayArchivoEnviado
+	
+	
+	//Un campo múltiple (name[]) trae error como array: vacío si todos son UPLOAD_ERR_NO_FILE.
+	protected function archivoEnviado($file){
+		$a_errores = (array)@$file["error"];
+		$b_enviado = false;
+		array_walk_recursive($a_errores,function($error) use (&$b_enviado){
+			if($error !== UPLOAD_ERR_NO_FILE){
+				$b_enviado = true;
+			}
+		});
+		return $b_enviado;
+	}//fun archivoEnviado
+	
+	
 	//Página pedida (acotada a 1..paginas), total de páginas y filas por página para Orm::getAllPaginado.
 	protected function datosPaginacion($orm, $pag, $i_por_pagina)
 	{

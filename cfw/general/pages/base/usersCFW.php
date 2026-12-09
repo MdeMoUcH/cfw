@@ -235,6 +235,9 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 			}elseif(!email_valido(@$a_datos["email"])){
 				$tplmsg->vars["text"] = t("text_email_incorrecto");
 				$s_msg = $tplmsg->get();
+			}elseif($this->hayArchivoEnviado()){
+				$tplmsg->vars["text"] = t("text_users_sin_archivos_edicion");
+				$s_msg = $tplmsg->get();
 			}elseif($this->seQuedariaSinAcceso($id,$a_datos)){
 				$tplmsg->vars["text"] = t("text_autobloqueo");
 				$s_msg = $tplmsg->get();
@@ -256,6 +259,7 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 					$s_msg .= $tplmsg->get();
 				}
 			}
+			$orm->cerrar();
 		}
 		$this->form("",$id,$s_msg);
 	}
@@ -274,17 +278,6 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 			}
 		}
 		return $a_datos;
-	}
-	
-	
-	//Usuarios no tiene dónde guardar un archivo; avatar[] llega con error como array.
-	protected function hayArchivoEnviado(){
-		foreach($_FILES as $a_file){
-			if($a_file["error"] !== UPLOAD_ERR_NO_FILE){
-				return true;
-			}
-		}
-		return false;
 	}
 	
 	

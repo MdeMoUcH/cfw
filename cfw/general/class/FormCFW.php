@@ -220,6 +220,7 @@ class FormCFW //extends App
 					$orm_aux = new DinamicOrm();
 					$orm_aux->setTabla($tabla);
 					$orm_aux->getAll();
+					$orm_aux->cerrar();
 					$a_opciones = array();
 					$a_checked = array();
 					foreach($orm_aux->resultado as $opcion){
@@ -313,6 +314,7 @@ class FormCFW //extends App
 						$orm_aux = new DinamicOrm();
 						$orm_aux->setTabla($tabla);
 						$orm_aux->getAll();
+						$orm_aux->cerrar();
 						$a_opciones = array();
 						foreach($orm_aux->resultado as $opcion){
 							if(@$opcion["name"] != ""){
@@ -404,7 +406,9 @@ class FormCFW //extends App
 			//En 8.5 una clave null da Deprecated también en isset: se normaliza antes de consultar.
 			$s_nombre = isset($row["name"]) ? $row["name"] : "";
 			$valor = isset($a_values[$s_nombre]) ? $a_values[$s_nombre] : "";
-			if($valor != ""){
+			//Un checkbox_single con value propio se pinta con él: el de la fila solo decide si va marcado.
+			$b_value_propio = @$row["type"] == "checkbox_single" && isset($row["value"]);
+			if($valor != "" && !$b_value_propio){
 				if(is_array($valor)){
 					$row["value"] = isset($valor[0]) ? $valor[0] : null;
 				}else{
