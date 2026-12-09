@@ -120,33 +120,22 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 		unset($a_datos["pass"]);
 		$b_guardar = $save != "" && @$_SERVER["REQUEST_METHOD"] === "POST";
 		$b_cifrado = Cifrado::clavePublica() !== false;
-		$a_pass = $b_guardar ? $this->leerPassCifradas(array("pass","pass_confirm")) : false;
-		$s_pass = $a_pass ? $a_pass["pass"] : "";
-		$s_pass_confirm = $a_pass ? $a_pass["pass_confirm"] : "";
+		$a_pass = $b_guardar ? $this->passFormularioUsuario(true) : false;
 		
-		if($b_guardar && $a_pass === false){
+		if($b_guardar && $this->s_fallo_cifrado !== ""){
 			$b_insert_error = true;
 			$tplmsg->vars["color"] = "Red";
-			$tplmsg->vars["text"] = $this->textoFalloCifrado();
+			$tplmsg->vars["text"] = $a_pass["error"];
 			$s_msg = $tplmsg->get();
 		}elseif($b_guardar && !$b_cifrado){
 			//El alta exige contraseña y sin clave no puede llegar: el aviso de prepararCifrado lo explica.
 			$b_insert_error = true;
-		}elseif($b_guardar && $s_pass === $s_pass_confirm){
-			if($s_pass != ""){
-				$a_datos["pass"] = pass_hash($s_pass);
-			}
-			
-			if($s_pass == "" || !email_valido(@$a_datos["email"])){
+		}elseif($b_guardar){
+			$a_datos["pass"] = $a_pass["hash"];
+			if($a_pass["error"] !== "" || !email_valido(@$a_datos["email"])){
 				$b_insert_error = true;
 				$tplmsg->vars["color"] = "Red";
-				$tplmsg->vars["text"] = t("text_users_email_pass");
-				
-				$s_msg = $tplmsg->get();
-			}elseif($a_datos["pass"] === false){
-				$b_insert_error = true;
-				$tplmsg->vars["color"] = "Red";
-				$tplmsg->vars["text"] = t("text_pass_no_valida");
+				$tplmsg->vars["text"] = $a_pass["error"] !== "" ? $a_pass["error"] : t("text_users_email_pass");
 				
 				$s_msg = $tplmsg->get();
 			}elseif($this->hayArchivoEnviado()){
@@ -171,11 +160,6 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 					$s_msg .= $tplmsg->get();
 				}
 			}
-		}elseif($b_guardar){
-			$b_insert_error = true;
-			$tplmsg->vars["color"] = "Red";
-			$tplmsg->vars["text"] = t("text_pass_distintas");
-			$s_msg = $tplmsg->get();
 		}
 		
 		$s_action = "form/save";
@@ -239,22 +223,14 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 			$a_datos = $this->datosFormulario();
 			//Al ORM solo llega el hash, nunca el texto cifrado.
 			unset($a_datos["pass"]);
-			$a_pass = $this->leerPassCifradas(array("pass","pass_confirm"));
-			$s_pass = $a_pass ? $a_pass["pass"] : "";
-			$s_pass_confirm = $a_pass ? $a_pass["pass_confirm"] : "";
-			if($s_pass != ""){
-				$a_datos["pass"] = pass_hash($s_pass);
+			$a_pass = $this->passFormularioUsuario(false);
+			if($a_pass["hash"] !== ""){
+				$a_datos["pass"] = $a_pass["hash"];
 			}
 			
 			$tplmsg->vars["color"] = "Red";
-			if($a_pass === false){
-				$tplmsg->vars["text"] = $this->textoFalloCifrado();
-				$s_msg = $tplmsg->get();
-			}elseif($s_pass !== $s_pass_confirm){
-				$tplmsg->vars["text"] = t("text_pass_distintas");
-				$s_msg = $tplmsg->get();
-			}elseif($s_pass != "" && $a_datos["pass"] === false){
-				$tplmsg->vars["text"] = t("text_pass_no_valida");
+			if($a_pass["error"] !== ""){
+				$tplmsg->vars["text"] = $a_pass["error"];
 				$s_msg = $tplmsg->get();
 			}elseif(!email_valido(@$a_datos["email"])){
 				$tplmsg->vars["text"] = t("text_email_incorrecto");
@@ -309,16 +285,6 @@ abstract class usersCFW extends Page implements PaginaAdmin{
 			}
 		}
 		return false;
-	}
-	
-	
-	protected function seQuedariaSinAcceso($id,$a_datos){
-		if((int)$id !== (int)$this->session->data["id_usuario"]){
-			return false;
-		}
-		return (isset($a_datos["activo"]) && $a_datos["activo"] !== "1")
-			|| (isset($a_datos["borrado"]) && $a_datos["borrado"] !== "0")
-			|| (isset($a_datos["fk_tipo_usuario"]) && $a_datos["fk_tipo_usuario"] !== "1");
 	}
 	
 	

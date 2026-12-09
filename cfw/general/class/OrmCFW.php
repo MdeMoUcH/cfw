@@ -189,7 +189,44 @@ class OrmCFW extends Bbdd
 	}
 	
 	
+	//El title del campo de campos_form con ese name o, si no lo hay, la columna escapada.
+	protected function etiquetaCampo($s_columna){
+		foreach((array)$this->campos_form as $a_campo){
+			if(is_array($a_campo) && isset($a_campo["name"]) && $a_campo["name"] === $s_columna && isset($a_campo["title"]) && is_string($a_campo["title"]) && $a_campo["title"] !== ""){
+				return $a_campo["title"];
+			}
+		}
+		return escapar($s_columna);
+	}
+	
+	
+	//Valor de insert y update ya filtrado: "" si no se envía (vacío o solo espacios) y false, con el error, si filtro lo vaciaría o no es escalar.
+	protected function valorFiltrado($s_columna, $valor){
+		if(is_array($valor)){
+			$valor = isset($valor[0]) ? $valor[0] : "";
+		}
+		if($valor === null){
+			return "";
+		}
+		if(is_scalar($valor)){
+			if(trim((string)$valor) === ""){
+				return "";
+			}
+			$s_valor = $this->filtro($valor);
+			if($s_valor !== ""){
+				return $s_valor;
+			}
+		}
+		$this->errores[] = t("text_valor_no_valido_campo", array("campo" => $this->etiquetaCampo($s_columna)));
+		return false;
+	}
+	
+	
 	function update($a_datos, $id = ""){
+		if(!$this->conexion){
+			$this->errores[] = t("text_bd_escritura");
+			return false;
+		}
 		if($id == "" && isset($a_datos["id"]) && $a_datos["id"] != ""){
 			$id = $a_datos["id"];
 		}elseif($id == ""){
@@ -201,11 +238,14 @@ class OrmCFW extends Bbdd
 		}
 		$s_query = "";
 		foreach($a_datos as $name=>$value){
-			if(is_array($value)){
-				$value = isset($value[0]) ? $value[0] : "";
+			if(!isset($this->campos[$name]) || $name === "id" || $name === $this->primarykey){
+				continue;
 			}
-			//Se comprueba tras filtrar: un valor que el filtro vacía no debe pisar el dato.
-			$value = (isset($this->campos[$name]) && $name !== "id" && $name !== $this->primarykey) ? $this->filtro($value) : "";
+			//Un valor que el filtro vacía rechaza todo el update: sin escrituras parciales.
+			$value = $this->valorFiltrado($name, $value);
+			if($value === false){
+				return false;
+			}
 			if($value !== ""){
 				if($s_query != ""){
 					$s_query .= ", ";
@@ -227,13 +267,20 @@ class OrmCFW extends Bbdd
 	
 	
 	function insert($a_datos, $s_tabla = ""){
+		if(!$this->conexion){
+			$this->errores[] = t("text_bd_escritura");
+			return false;
+		}
 		$s_campos = "";
 		$s_values = "";
 		foreach($a_datos as $name=>$value){
-			if(is_array($value)){
-				$value = isset($value[0]) ? $value[0] : "";
+			if(!isset($this->campos[$name])){
+				continue;
 			}
-			$value = isset($this->campos[$name]) ? $this->filtro($value) : "";
+			$value = $this->valorFiltrado($name, $value);
+			if($value === false){
+				return false;
+			}
 			if($value !== ""){
 				if($s_campos != ""){
 					$s_campos .= ", ";
@@ -255,7 +302,18 @@ class OrmCFW extends Bbdd
 		
 		$s_sql = "INSERT INTO ".$s_tabla." (".$s_campos.") VALUES (".$s_values.")";
 		
-		return $this->ejecutarInsertUpdate($s_sql);
+		$b_ok = $this->ejecutarInsertUpdate($s_sql);
+		//1364: una columna NOT NULL sin DEFAULT que no se envió. El mensaje de MySQL solo se usa si nombra una columna de campos.
+		if(!$b_ok && $this->conexion && mysqli_errno($this->conexion) === 1364 && end($this->errores) === t("text_bd_escritura")){
+			array_pop($this->errores);
+			$s_columna = preg_match("/'([^']*)'/", mysqli_error($this->conexion), $a_coincidencias) === 1 ? $a_coincidencias[1] : "";
+			if(preg_match('/^[A-Za-z0-9_]+$/D', $s_columna) === 1 && isset($this->campos[$s_columna])){
+				$this->errores[] = t("text_falta_obligatorio", array("campo" => $this->etiquetaCampo($s_columna)));
+			}else{
+				$this->errores[] = t("text_falta_obligatorio_generico");
+			}
+		}
+		return $b_ok;
 	}
 	
 	

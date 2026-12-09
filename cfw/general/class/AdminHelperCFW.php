@@ -130,11 +130,23 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		if($element){
 			$tplelement = $this->load_template_single();
 			
+			//Con Usuarios, sin pass ni los índices numéricos con su mismo valor.
+			$a_quitar = array();
+			if($orm instanceof Usuarios){
+				$a_quitar[] = "pass";
+				foreach($element as $campo=>$valor){
+					if(is_int($campo) && isset($element["pass"]) && $valor === $element["pass"]){
+						$a_quitar[] = $campo;
+					}
+				}
+			}
 			foreach($element as $campo=>$valor){
-				$tplelement->vars[$campo] = $valor;
+				if(!in_array($campo,$a_quitar,true)){
+					$tplelement->vars[$campo] = escapar($valor);
+				}
 			}
 			
-			$tpl->vars["titulo"] = isset($element["titulo"]) ? $element["titulo"] : $this->titulo;
+			$tpl->vars["titulo"] = isset($element["titulo"]) ? escapar($element["titulo"]) : $this->titulo;
 			$tpl->vars["content"] = $tplelement->get();
 			
 			if($this->session->isUserAdmin()){
@@ -165,15 +177,41 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		$b_insert_error = false;
 		
 		$orm = new $this->class();
+		//Con Usuarios, la contraseña llega cifrada como en users: sin clave pública no hay alta.
+		$b_usuarios = $orm instanceof Usuarios;
+		$b_cifrado = !$b_usuarios || Cifrado::clavePublica() !== false;
 		
 		$tplmsg = new Template("html/p_color");
 		
 		if($save != "" && @$_SERVER["REQUEST_METHOD"] === "POST"){
-			$a_datos = $this->quitarDesactivados($orm,$_POST);
-			if($this->emailUsuarioNoValido($orm,$a_datos,true)){
+			$a_datos = $this->datosEnviados($orm,$_POST);
+			if(@$orm->campos["fk_id_usuario"] != ""){
+				$a_datos["fk_id_usuario"] = (string)$this->session->data["id_usuario"];
+			}
+			$s_error = "";
+			if($b_usuarios && $b_cifrado){
+				$a_pass = $this->passFormularioUsuario(true);
+				$s_error = $a_pass["error"];
+				$a_datos["pass"] = $a_pass["hash"];
+			}
+			
+			if(!$b_cifrado){
+				//El aviso de prepararCifrado lo explica.
+				$b_insert_error = true;
+			}elseif($s_error !== ""){
+				$b_insert_error = true;
+				$tplmsg->vars["color"] = "Red";
+				$tplmsg->vars["text"] = $s_error;
+				$s_msg .= $tplmsg->get();
+			}elseif($this->emailUsuarioNoValido($orm,$a_datos,true)){
 				$b_insert_error = true;
 				$tplmsg->vars["color"] = "Red";
 				$tplmsg->vars["text"] = t("text_email_incorrecto");
+				$s_msg .= $tplmsg->get();
+			}elseif($b_usuarios && $this->hayArchivoEnviado()){
+				$b_insert_error = true;
+				$tplmsg->vars["color"] = "Red";
+				$tplmsg->vars["text"] = t("text_users_sin_archivos");
 				$s_msg .= $tplmsg->get();
 			}elseif($orm->insert($a_datos)){
 				$id_aux = (int)mysqli_insert_id($orm->conexion);
@@ -283,6 +321,14 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		
 		$a_campos = array();
 		$a_campos = (array)$orm->campos_form;
+		//Sin clave, la edición no pinta contraseñas que no se podrían enviar.
+		if(!$b_cifrado){
+			foreach($a_campos as $clave => $campo){
+				if(@$campo["type"] == "password_cifrado"){
+					unset($a_campos[$clave]);
+				}
+			}
+		}
 		
 		if(@$this->categorias){
 			$a_cat_values = array();
@@ -319,7 +365,11 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		$tpl->vars["titulo"] = t("text_titulo_form",array("titulo" => $this->titulo));
 		$tpl->vars["slug"] = $this->slug;
 		
-		$tpl->vars["content"] = $s_msg.$form->getForm();
+		if($b_usuarios){
+			$tpl->vars["content"] = $s_msg.$this->prepararCifrado().(($b_cifrado || $id != "") ? $form->getForm() : "");
+		}else{
+			$tpl->vars["content"] = $s_msg.$form->getForm();
+		}
 		
 		$this->show($tpl);
 	}
@@ -338,10 +388,31 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 					$this->niapa_checkboxes($campo);
 				}
 			}
-			$a_datos = $this->quitarDesactivados($orm,$_POST);
-			if($this->emailUsuarioNoValido($orm,$a_datos,false)){
-				$tplmsg->vars["color"] = "Red";
+			$a_datos = $this->datosEnviados($orm,$_POST);
+			$b_usuarios = $orm instanceof Usuarios;
+			$s_error = "";
+			//Con Usuarios, como en users: una contraseña vacía no la cambia.
+			if($b_usuarios){
+				unset($a_datos["pass"]);
+				$a_pass = $this->passFormularioUsuario(false);
+				$s_error = $a_pass["error"];
+				if($a_pass["hash"] !== ""){
+					$a_datos["pass"] = $a_pass["hash"];
+				}
+			}
+			
+			$tplmsg->vars["color"] = "Red";
+			if($s_error !== ""){
+				$tplmsg->vars["text"] = $s_error;
+				$s_msg = $tplmsg->get();
+			}elseif($this->emailUsuarioNoValido($orm,$a_datos,false)){
 				$tplmsg->vars["text"] = t("text_email_incorrecto");
+				$s_msg = $tplmsg->get();
+			}elseif($b_usuarios && $this->hayArchivoEnviado()){
+				$tplmsg->vars["text"] = t("text_users_sin_archivos_edicion");
+				$s_msg = $tplmsg->get();
+			}elseif($b_usuarios && $this->seQuedariaSinAcceso($id,$a_datos)){
+				$tplmsg->vars["text"] = t("text_autobloqueo");
 				$s_msg = $tplmsg->get();
 			}elseif($orm->update($a_datos,$id)){
 				$tplmsg->vars["color"] = "Green";
@@ -387,7 +458,9 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		$tpl->vars["titulo"] = t("text_borrado_de",array("titulo" => $this->titulo));
 		
 		$orm = new $this->class();
-		if($orm->delete($id)){
+		if($orm instanceof Usuarios && $this->seQuedariaSinAcceso($id,array("borrado" => "1"))){
+			$tpl->vars["content"] = t("text_autobloqueo")."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
+		}elseif($orm->delete($id)){
 			$tpl->vars["content"] = t("text_borrado_ok",array("elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
 		}else{
 			$tpl->vars["content"] = t("text_borrado_ko",array("elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
@@ -445,6 +518,11 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 			$this->rechazarEdicion(t("text_email_incorrecto"));
 			exit;
 		}
+		if($orm instanceof Usuarios && $this->seQuedariaSinAcceso($id,array($s_campo => $valor))){
+			$orm->cerrar();
+			$this->rechazarEdicion(t("text_autobloqueo"));
+			exit;
+		}
 		
 		//Solo esa columna y por update, como edit: la fila entera volvería a filtrar los valores guardados.
 		$b_ok = $orm->update(array($s_campo => $valor),$id);
@@ -463,17 +541,50 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 	protected function camposEditables($orm){
 		$a_excluidos = array("hidden","img","file","password","password_cifrado","cabecera","checkbox","checkbox_dinamico","select_desactivado","select_dinamico_desactivado");
 		$a_editables = array();
+		foreach($this->camposFormulario($orm,$a_excluidos) as $s_nombre){
+			if($s_nombre !== "pass"){
+				$a_editables[] = $s_nombre;
+			}
+		}
+		return $a_editables;
+	}
+	
+	
+	//Los name de campos_form que son columnas de campos, salvo id, la clave primaria y los campos de los tipos excluidos.
+	protected function camposFormulario($orm,$a_tipos_excluidos){
+		$a_nombres = array();
 		foreach((array)$orm->campos_form as $a_campo){
 			if(!is_array($a_campo) || !isset($a_campo["name"]) || !is_string($a_campo["name"])){
 				continue;
 			}
 			$s_nombre = $a_campo["name"];
 			$s_tipo = (isset($a_campo["type"]) && is_string($a_campo["type"])) ? $a_campo["type"] : "";
-			if(isset($orm->campos[$s_nombre]) && $s_nombre !== "id" && $s_nombre !== $orm->primarykey && $s_nombre !== "pass" && !in_array($s_tipo,$a_excluidos,true)){
-				$a_editables[] = $s_nombre;
+			if(isset($orm->campos[$s_nombre]) && $s_nombre !== "id" && $s_nombre !== $orm->primarykey && !in_array($s_tipo,$a_tipos_excluidos,true)){
+				$a_nombres[] = $s_nombre;
 			}
 		}
-		return $a_editables;
+		return $a_nombres;
+	}
+	
+	
+	//Lo que form y edit pueden escribir: solo las columnas del formulario, con los radios aplanados y solo texto (o el 0/1 de niapa_checkboxes).
+	protected function datosEnviados($orm,$a_post){
+		$a_excluidos = array("password_cifrado","img","file","cabecera","checkbox_dinamico","select_desactivado","select_dinamico_desactivado");
+		$a_post = $this->quitarDesactivados($orm,$a_post);
+		$a_datos = array();
+		foreach($this->camposFormulario($orm,$a_excluidos) as $s_nombre){
+			$valor = isset($a_post[$s_nombre]) ? $a_post[$s_nombre] : null;
+			if(is_array($valor)){
+				$valor = isset($valor[0]) ? $valor[0] : null;
+			}
+			if(is_int($valor)){
+				$valor = (string)$valor;
+			}
+			if(is_string($valor)){
+				$a_datos[$s_nombre] = $valor;
+			}
+		}
+		return $a_datos;
 	}
 	
 	
@@ -559,6 +670,13 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 	//Sube los archivos de $_FILES. El tipo se decide por el contenido, nunca por el MIME del cliente.
 	protected function guardarSubidas($orm,$id,$tplmsg){
 		$b_todo_ok = true;
+		//Solo en los campos img/file del formulario.
+		$a_archivos = array();
+		foreach((array)$orm->campos_form as $a_campo){
+			if(is_array($a_campo) && isset($a_campo["name"]) && is_string($a_campo["name"]) && in_array(@$a_campo["type"],array("img","file"),true)){
+				$a_archivos[] = $a_campo["name"];
+			}
+		}
 		foreach($_FILES as $name=>$file){
 			if(!$this->archivoEnviado($file)){
 				continue;
@@ -566,7 +684,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 			$b_ok = false;
 			if(!is_string($file["name"]) || $file["name"] == "" || $file["error"] !== UPLOAD_ERR_OK){
 				$this->s_error_subida = t("text_subida_no_recibido");
-			}elseif(isset($orm->campos[$name]) && is_uploaded_file($file["tmp_name"])){
+			}elseif(in_array((string)$name,$a_archivos,true) && isset($orm->campos[$name]) && is_uploaded_file($file["tmp_name"])){
 				$a_datos = @getimagesize($file["tmp_name"]);
 				if($a_datos !== false && in_array($a_datos[2],array(1,2,3))){
 					$b_ok = $this->saveImage($file,$id);
@@ -595,12 +713,17 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 	
 	//Archivos o categorías enviados en el alta.
 	protected function hayAsociados(){
+		return $this->hayArchivoEnviado() || (@$this->categorias && isset($_POST["categorias"]));
+	}
+	
+	
+	protected function hayArchivoEnviado(){
 		foreach($_FILES as $file){
 			if($this->archivoEnviado($file)){
 				return true;
 			}
 		}
-		return @$this->categorias && isset($_POST["categorias"]);
+		return false;
 	}
 	
 	

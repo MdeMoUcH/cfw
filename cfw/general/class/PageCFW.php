@@ -252,6 +252,43 @@ class PageCFW extends App
 	{
 		return t($this->s_fallo_cifrado === "clave" ? "text_problema_reintentar" : "text_formulario_caducado");
 	}//fun textoFalloCifrado
+
+
+	//pass y pass_confirm cifradas de un formulario de usuario: el error que pintar o el hash ("" si llega vacía y no es obligatoria).
+	protected function passFormularioUsuario($b_obligatoria)
+	{
+		$a_pass = $this->leerPassCifradas(array("pass","pass_confirm"));
+		if($a_pass === false)
+		{
+			return array("error" => $this->textoFalloCifrado(), "hash" => "");
+		}//if
+		if($a_pass["pass"] !== $a_pass["pass_confirm"])
+		{
+			return array("error" => t("text_pass_distintas"), "hash" => "");
+		}//if
+		if($a_pass["pass"] === "")
+		{
+			return array("error" => $b_obligatoria ? t("text_users_email_pass") : "", "hash" => "");
+		}//if
+
+		$s_hash = pass_hash($a_pass["pass"]);
+		if($s_hash === false)
+		{
+			return array("error" => t("text_pass_no_valida"), "hash" => "");
+		}//if
+		return array("error" => "", "hash" => $s_hash);
+	}//fun passFormularioUsuario
+
+
+	//Si guardar $a_datos en el usuario $id dejaría sin acceso de administrador al que está en sesión.
+	protected function seQuedariaSinAcceso($id,$a_datos){
+		if((int)$id !== (int)$this->session->data["id_usuario"]){
+			return false;
+		}
+		return (isset($a_datos["activo"]) && $a_datos["activo"] !== "1")
+			|| (isset($a_datos["borrado"]) && $a_datos["borrado"] !== "0")
+			|| (isset($a_datos["fk_tipo_usuario"]) && $a_datos["fk_tipo_usuario"] !== "1");
+	}//fun seQuedariaSinAcceso
 	
 	
 	//Página pedida (acotada a 1..paginas), total de páginas y filas por página para Orm::getAllPaginado.
