@@ -11,6 +11,10 @@ Header always set X-Content-Type-Options "nosniff" "expr=-z resp('X-Content-Type
 Header always set Referrer-Policy "strict-origin-when-cross-origin" "expr=-z resp('Referrer-Policy')"
 </IfModule>
 
+#Ruta del sitio sin la barra inicial: "" en la raíz, "blog/" en /blog/. Las reescrituras de CFW van a %{ENV:CFW_BASE}index.php.
+RewriteCond %{REQUEST_URI}::$0 ^/(.*?)(.*)::\2$
+RewriteRule ^.*$ - [E=CFW_BASE:%1]
+
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
 RewriteRule ^cfw(/|$) - [F,NC,L]
 RewriteRule ^(config|data)(/|$) - [F,NC,L]
@@ -20,9 +24,13 @@ RewriteCond %{ENV:REDIRECT_STATUS} ^$
 RewriteCond %{THE_REQUEST} ^\S+\s+(?:[a-z][a-z0-9+.-]*://[^/?\s]*)?/(?:[^?\s]*/)?/ [NC]
 RewriteRule ^ - [R=404,L]
 
+#Ninguna regla del sitio reescribe index.php (evita el bucle de los patrones genéricos).
+RewriteRule ^index\.php$ - [END]
 
+
+#En una subcarpeta, el sitio añade su ErrorDocument en «Reglas del sitio» (ver INSTALACION.md).
 ErrorDocument  404  /404/
-RewriteRule ^404/$ /index.php?uno=errorpage
+RewriteRule ^404/$ /%{ENV:CFW_BASE}index.php?uno=errorpage [END]
 
 <Files ".htaccess">
 Require all denied
@@ -30,15 +38,16 @@ Require all denied
 
 
 #Rutas de admin: de uno a cuatro segmentos no vacíos, con o sin barra final. Con más, 404. [B] escapa los segmentos en la query.
-RewriteRule ^admin/([^/]+)/([^/]+)/([^/]+)/([^/]+)/?$ /index.php?uno=$1&dos=$2&tres=$3&cuatro=$4 [B]
-RewriteRule ^admin/([^/]+)/([^/]+)/([^/]+)/?$ /index.php?uno=$1&dos=$2&tres=$3 [B]
-RewriteRule ^admin/([^/]+)/([^/]+)/?$ /index.php?uno=$1&dos=$2 [B]
-RewriteRule ^admin/([^/]+)/?$ /index.php?uno=$1 [B]
-RewriteRule ^admin/?$ /index.php
+#Las reglas de CFW que reescriben terminan con [END]: detrás de ellas no se aplican las del sitio.
+RewriteRule ^admin/([^/]+)/([^/]+)/([^/]+)/([^/]+)/?$ /%{ENV:CFW_BASE}index.php?uno=$1&dos=$2&tres=$3&cuatro=$4 [B,END]
+RewriteRule ^admin/([^/]+)/([^/]+)/([^/]+)/?$ /%{ENV:CFW_BASE}index.php?uno=$1&dos=$2&tres=$3 [B,END]
+RewriteRule ^admin/([^/]+)/([^/]+)/?$ /%{ENV:CFW_BASE}index.php?uno=$1&dos=$2 [B,END]
+RewriteRule ^admin/([^/]+)/?$ /%{ENV:CFW_BASE}index.php?uno=$1 [B,END]
+RewriteRule ^admin/?$ /%{ENV:CFW_BASE}index.php [END]
 
 
-RewriteRule ^login/logout/?$ /index.php?uno=login&dos=logout
-RewriteRule ^login/?$ /index.php?uno=login
+RewriteRule ^login/logout/?$ /%{ENV:CFW_BASE}index.php?uno=login&dos=logout [END]
+RewriteRule ^login/?$ /%{ENV:CFW_BASE}index.php?uno=login [END]
 # CFW: fin
 
 # Reglas del sitio

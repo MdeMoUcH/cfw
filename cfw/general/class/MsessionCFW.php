@@ -8,6 +8,7 @@
 class MsessionCFW extends AppConf
 {
 	public $data;
+	private static $ruta_cookie = null;
 	
     function __construct()
     {
@@ -15,10 +16,16 @@ class MsessionCFW extends AppConf
 		
         if(session_status() !== PHP_SESSION_ACTIVE)
         {
+            $s_ruta = $this->rutaCookie();
             ini_set("session.use_strict_mode", "1");
+            //En una subcarpeta, nombre propio: no choca con la cookie de otro sitio del dominio.
+            if($s_ruta !== "/" && ini_get("session.name") === "PHPSESSID")
+            {
+                session_name("CFW".substr(hash("sha256", $s_ruta), 0, 16));
+            }//if
             session_set_cookie_params(array(
                 "lifetime" => 0,
-                "path" => "/",
+                "path" => $s_ruta,
                 "secure" => !empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off",
                 "httponly" => true,
                 "samesite" => "Lax"
@@ -26,9 +33,17 @@ class MsessionCFW extends AppConf
             session_start();
         }//if
         
-        if(!isset($_SESSION[$this->config["name"]]))
+        //Solo vale una sesión creada por este sitio.
+        if(!isset($_SESSION[$this->config["name"]]) || !isset($_SESSION["cfw_sitio"]) || !is_string($_SESSION["cfw_sitio"]) || !hash_equals($this->idSitio(), $_SESSION["cfw_sitio"]))
         {
+            //Si es de otro sitio, id nuevo sin tocar su archivo.
+            if(!empty($_SESSION))
+            {
+                session_regenerate_id(false);
+            }//if
             $this->iniciarDatos();
+            //Aquí y no en iniciarDatos: un iniciarDatos propio sin parent:: no la pierde.
+            $this->data["cfw_sitio"] = $this->idSitio();
         }//if
         else
         {
@@ -60,6 +75,37 @@ class MsessionCFW extends AppConf
         $this->data["lang"] = $this->config["lang_default"];
 
         $this->data["paginas"] = 1;
+    }//fun
+
+
+    //Ruta de urlbase para las cookies del sitio; "/" si no hay una válida.
+    function rutaCookie()
+    {
+        //Se calcula una vez por petición: el aviso del log no se repite.
+        if(self::$ruta_cookie !== null)
+        {
+            return self::$ruta_cookie;
+        }//if
+
+        $s_url = is_string($this->config["urlbase"]) ? $this->config["urlbase"] : "";
+        $s_ruta = parse_url($s_url, PHP_URL_PATH);
+        if(!is_string($s_ruta) || substr($s_ruta, 0, 1) !== "/" || preg_match('/[\x00-\x20\x7f;,]/', $s_ruta))
+        {
+            if($s_url !== "")
+            {
+                error_log("CFW: urlbase no tiene una ruta válida para las cookies; se usa /");
+            }//if
+            $s_ruta = "/";
+        }//if
+
+        self::$ruta_cookie = $s_ruta;
+        return $s_ruta;
+    }//fun
+
+
+    private function idSitio()
+    {
+        return hash("sha256", is_string($this->config["urlbase"]) ? $this->config["urlbase"] : "");
     }//fun
 
 
@@ -195,6 +241,7 @@ class MsessionCFW extends AppConf
         session_regenerate_id(true);
         
         $this->iniciarDatos();
+        $this->data["cfw_sitio"] = $this->idSitio();
         $this->nuevoCsrf();
         $this->actualiza();
     }//fun

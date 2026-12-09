@@ -1,6 +1,7 @@
 <script type="text/javascript">
   var _gaq = _gaq || [];
-  _gaq.push(['_setAccount', '{codigo}']);
+  _gaq.push(['_setAccount', {codigo}]);
+  _gaq.push(['_setCookiePath', {ruta_cookie}]);
   _gaq.push(['_trackPageview']);
 
   (function() {

@@ -54,6 +54,7 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
   Por eso lo que redefine el sitio en `AppConf`, `App`, `Bbdd`, `Page` u `Orm` lo heredan todas las clases y páginas de `general` que cuelgan de ella. Su constructor no debe crear objetos que hereden de ella (`Template`, `Usuarios`, una página…): entra en una recursión infinita. El constructor de `App` se ejecuta además en cada `Template`.
 - **Cuándo llamar a `parent::`.** Siempre en `__construct`; en `Template`, pasando `$template_file`. Y, al redefinirlos:
   - `Msession::setUserLogged` y `setUserOut`.
+  - `Msession::iniciarDatos`: sin `parent::`, debe dar valor a `$this->data[$this->config["name"]]` (si falta, la sesión se reinicia en cada petición) y a `logueado`, `id_usuario`, `admin`, `lang` y `paginas` (a `1`). `cfw_sitio` no: la pone el núcleo después.
   - `Page::show`.
   - `Orm::filtro`, `filtroId`, `update` e `insert`.
   - `Usuarios::comprobarUserPass`, `insert` y `update`.
@@ -88,7 +89,7 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
   - Las subclases de `AdminHelper` ya lo hacen con `parent::__construct()`.
   - `exigirUsuario()` solo garantiza que hay sesión. Si la página recibe el id de un recurso, comprueba que es de ese usuario (`$this->session->data["id_usuario"]`), o cualquiera con sesión lee o cambia los de otro.
 - **El constructor se ejecuta antes de que `index.php` compruebe el token CSRF, el administrador y el usuario.** No proceses POST en el constructor, y en una página de administración no hagas nada antes de `exigirAdmin()` (o de `parent::__construct()` en una subclase de `AdminHelper`).
-- Una URL pública sin `/admin/`, como `/contacto`, necesita su regla en la zona del sitio del `.htaccess` raíz, debajo de `# Reglas del sitio`, anclada (`RewriteRule ^contacto/?$ /index.php?uno=contacto`): sin `$` también coincide con `/contactos`. O usar `index.php?uno=contacto`.
+- Una URL pública sin `/admin/`, como `/contacto`, necesita su regla en la zona del sitio del `.htaccess` raíz, debajo de `# Reglas del sitio`, anclada y con `[END]` (`RewriteRule ^contacto/?$ index.php?uno=contacto [END]`): sin `$` también coincide con `/contactos`. Sin la `/` inicial en `index.php`, vale también en una subcarpeta (ver «Enrutamiento» en [README.md](README.md)). O usar `index.php?uno=contacto`.
 - Todo POST exige un campo `csrf` válido, o responde 403 sin ejecutar el método. `Form` lo añade con `setMethod("POST")`, con un id único (ver «Ids de `Form`»); en una plantilla propia, `<input type="hidden" name="csrf" value="{csrf}" />`. Las demás peticiones no pasan por esa comprobación: lo que cambie datos va por POST y el método lo comprueba (`$_SERVER["REQUEST_METHOD"] === "POST"`), como `AdminHelper::delete`.
 - Para pintar: `$tpl = new Template("ruta/plantilla")`, rellena `$tpl->vars` y termina con `$this->show($tpl)`, que mete la plantilla en `cascara.tpl` y corta la ejecución. Las variables de la plantilla pasan también a `cascara.tpl` y pisan las de la página con el mismo nombre. Salvo `urlbase`, `lang_actual`, `favicon`, `css_sitio`, `js_sitio`, `body` y, si hay código de analytics, `analytics`, que `show()` rellena después. El menú se pone con `$this->vars["menu"] = $this->get_menu("<activo>")` y el título con `$this->vars["page_title"]`; sin título sale `name` de la configuración.
 - `get_menu` rellena `{enlace_sesion}` de `menu.tpl`: sin sesión, el enlace «Login»; con sesión, el botón «Salir», un POST a `login/logout` con `csrf` (plantilla `html/form_salir`). Un `menu.tpl` propio debe usar esa variable. `{boton_salir}` sigue disponible en las plantillas propias, con el mismo botón cuando hay sesión, pero las de CFW ya no lo pintan: con el del menú basta.
@@ -220,6 +221,7 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 
 ## Sesión y contraseñas
 - La sesión se lee en `$this->session->data`: `logueado` (el email, vacío sin sesión), `id_usuario`, `admin` (booleano) y `lang`. Tras cambiarla, `$this->session->actualiza()`.
+- `$_SESSION["cfw_sitio"]` es una clave reservada: identifica el sitio (por su `urlbase`) que creó la sesión. Una sesión sin ella o de otro sitio se reinicia con un id nuevo. La pone el núcleo al crear la sesión y al cerrarla (`setUserOut`), después de `iniciarDatos()`, así que un `iniciarDatos()` propio no la necesita (ver «Cuándo llamar a `parent::`»). El sitio no la cambia ni la borra.
 - `isUserLogged()` e `isUserAdmin()` de `$this->session` miran solo la sesión: sirven para pintar, no para autorizar. Autorizan `exigirUsuario()` y `exigirAdmin()`, que lo comprueban en la BD.
 - Una contraseña nunca viaja en un campo normal:
   - Al pintar el formulario, campo `password_cifrado` en `Form` (o `data-cifrar="<campo>"`, sin `name`, en una plantilla propia) y `prepararCifrado()`, que devuelve el aviso que se pinta junto al formulario.
@@ -239,6 +241,14 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 - Las comillas siguen las reglas de `parse_ini_file`, distintas de las de los textos, y un fichero mal formado o que no se leería tal como está escrito se ignora entero: ver el paso 3 de «Puesta en marcha» en [INSTALACION.md](INSTALACION.md).
 - `urlbase` y `pathbase` terminan en barra, que se añade si falta. Las URL y rutas se construyen con ellas, no a mano.
 
+## URL en una subcarpeta
+El sitio puede estar en una subcarpeta (`https://dominio/blog/`, ver «Instalación en una subcarpeta» en [INSTALACION.md](INSTALACION.md)), así que nada da por hecha la raíz del dominio:
+- Ninguna URL con `/` absoluta (`/admin/...`, `/img/...`) en plantillas, `css/sitio.css` ni `js/sitio.js`. En plantillas, `{urlbase}`; en PHP, `$this->config["urlbase"]`.
+- En CSS, `url()` relativa al propio archivo CSS (`url(../img/fondo.png)`).
+- En JS, la URL se construye en PHP con `urlbase` y se pasa en un atributo `data-*`, como `data-url-edicion` de `tabla.js`.
+- Las cookies propias, con la ruta de `$this->session->rutaCookie()`, no con `/`.
+- Los `index.php` de protección propios redirigen con una ruta relativa a su profundidad, como los de CFW: `header("Location: ../", true, 302);` en `img/` y `../../` en `img/fotos/`.
+
 ## Estilo del código
 - Tabuladores. Prefijos en las variables: `$s_` cadena, `$a_` array, `$b_` booleano, `$i_` entero.
 - Los errores para quien administra van a `error_log("CFW: ...")`, sin datos personales; al visitante, un texto de `textos.ini`.
@@ -251,7 +261,8 @@ Reglas y trampas para construir o cambiar un sitio hecho con CFW. Para saber qu�
 - Dejar en `campos_form` de un ORM que se usa con `AdminHelper` una columna que el formulario no deba tocar (como una de permisos), o pasar `$_POST` entero a `update()` en esa tabla.
 - Escapar o comparar un valor leído de la BD sin contar con que ya lleva entidades.
 - Escribir en el `.htaccess` una regla pública sin anclar (`^contacto` en lugar de `^contacto/?$`), que coincide también con `/contactos` y otras URL que empiecen igual.
-- Escribir en la zona del sitio del `.htaccess` un patrón genérico (`^([^/]+)/?$`), que coincide también con `index.php` y da 500 por un bucle de redirecciones internas en las rutas de un segmento y en las de CFW (`/login`, `/admin/...`).
+- Escribir en la zona del sitio del `.htaccess` un patrón genérico (`^([^/]+)/?$`), que captura también las carpetas y archivos reales de primer nivel (`robots.txt`, `css/`), salvo que lleve antes `RewriteCond %{REQUEST_FILENAME} !-f` y `!-d`.
+- Escribir una URL con `/` absoluta en una plantilla, CSS o JS, o una cookie con ruta `/`: falla con el sitio en una subcarpeta (ver «URL en una subcarpeta»).
 - Contar con el valor por defecto de un argumento en un método que se llama por URL: el que falta llega como `null`, también con barra final, y como `""` solo con `index.php?...&tres=`.
 - Buscar desde JS o CSS un campo de `Form` por su `name` como id (`#email`): puede llevar `_2` (ver «Ids de `Form`»).
 - Copiar entera en `cfw/specific/class/` u `orm/` una clase de la lista en lugar de heredar de su base (`FormCFW`, `PageCFW`…): la copia pierde las correcciones de CFW y, en `Form`, los ids únicos y el escapado.

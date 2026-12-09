@@ -389,7 +389,8 @@ class PageCFW extends App
 		
 		if(!$this->session->isUserAdmin() && @$this->config["analytics"] != "" && !$this->config["desarrollo"]){
 			$tpl_analytics = new Template("html/analytics");
-			$tpl_analytics->vars["codigo"] = $this->config["analytics"];
+			$tpl_analytics->vars["codigo"] = json_js((string)$this->config["analytics"]);
+			$tpl_analytics->vars["ruta_cookie"] = json_js($this->session->rutaCookie());
 			$this->vars["analytics"] = $tpl_analytics->get();
 		}//if
 		

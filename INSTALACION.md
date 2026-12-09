@@ -24,7 +24,7 @@ git push -u origin main
 - El clon trae `LICENSE`, la licencia MIT de CFW: consérvalo. La licencia del sitio, si la tiene, va en otro archivo.
 - Lo propio del sitio va en `cfw/specific/` y en los archivos que el sitio adapta fuera de ella (ver «Qué se puede redefinir en `specific`» y «Qué queda fuera de `specific`» en [README.md](README.md)). No cambies `cfw/general/`: cada cambio ahí choca con los de CFW al actualizar. Cómo se construye sobre CFW está en [DESARROLLO.md](DESARROLLO.md).
 - El estilo propio va en `css/sitio.css`, `js/sitio.js` e `img/favicon.svg`, no en `css/cfw/`, `js/cfw/` ni `img/cfw/`, que son de CFW.
-- CFW no trae `robots.txt`: créalo con `cp robots.txt.ejemplo robots.txt`, adáptalo y haz commit. El ejemplo bloquea a todos los rastreadores, y él mismo no se sirve (403).
+- CFW no trae `robots.txt`: créalo con `cp robots.txt.ejemplo robots.txt`, adáptalo y haz commit. El ejemplo bloquea a todos los rastreadores, y él mismo no se sirve (403). Con el sitio en una subcarpeta, ver «Instalación en una subcarpeta».
 - La configuración va en `config/`: `config/config.ini` lleva lo que es igual en todos los servidores, lo edita el sitio y se versiona; lo de cada servidor, con las contraseñas, va en `config/config-servidor.ini`, que no se versiona (ver «Puesta en marcha»).
 - Después, sigue con «Puesta en marcha».
 
@@ -63,6 +63,17 @@ git push -u origin main
      Debe listar todas las claves de cada fichero, cada una con la longitud que esperas para su valor (en bytes: una letra con tilde cuenta 2). CFW ya avisa de lo que `parse_ini_file` no lee tal como está escrito, pero no de una errata en un valor bien formado: una longitud distinta indica, por ejemplo, una barra de más o de menos.
 4. Usa siempre HTTPS. El framework no lo fuerza, y el cifrado de las contraseñas no lo sustituye.
 5. Comprueba que Apache aplica los `.htaccess` (ver «Protección con `.htaccess`»).
+
+## Instalación en una subcarpeta
+CFW funciona igual en la raíz de un dominio (`https://dominio/`) que en una subcarpeta (`https://dominio/blog/`), con el mismo código y la misma zona de CFW del `.htaccess`. Para una subcarpeta:
+- En `config/config-servidor.ini`, `urlbase` es la URL completa del sitio, con la subcarpeta y la barra final, tal como la ve el navegador, con `%20` y demás codificaciones: `urlbase = https://dominio/blog/`.
+- No toques la zona de CFW del `.htaccess` ni pongas `RewriteBase`: la zona de CFW calcula la ruta del sitio. Deja `pathbase` por defecto.
+- Añade debajo de `# Reglas del sitio` la línea `ErrorDocument 404 /blog/404/`, con la subcarpeta tal como va en `urlbase`. Sin ella, los 404 de Apache (archivos que no existen, rutas con `//`, `/admin` con más de cuatro segmentos) van a `/404/` de la raíz del dominio, que no es de CFW.
+- Vale tanto una carpeta real bajo el `DocumentRoot` como un `Alias`, con `AllowOverride All` en esa carpeta. Los requisitos no cambian: Apache 2.4.10 o superior.
+- La cookie de sesión lleva `Path=/blog/` y un nombre propio (`CFW` y 16 caracteres hexadecimales, salvo que el servidor tenga otro `session.name`), así que no se envía al resto del dominio. Si `urlbase` no coincide con la URL real, la cookie no vuelve y el login falla (403 por token CSRF).
+- Una subcarpeta no aísla de otra aplicación del mismo origen (esquema, dominio y puerto): su JavaScript puede pedir páginas de `/blog/`, con la cookie que añade el navegador, y leer la respuesta. `Path` solo evita que la cookie se envíe a otras rutas. Si en el dominio hay aplicaciones en las que no confías, usa un subdominio propio.
+- `robots.txt` y `.well-known` van en la raíz del dominio, que no es de CFW. Las rutas de `robots.txt` llevan la subcarpeta (`Disallow: /blog/admin/`).
+- Las comprobaciones con `curl` de «Protección con `.htaccess`» se hacen con la subcarpeta (`https://dominio/blog/db.sql`...).
 
 ## Protección con `.htaccess`
 Lo único que impide descargar `cfw/`, `config/` y `data/` son el `.htaccess` raíz, que los bloquea, y los de cada carpeta (`cfw/.htaccess`, `config/.htaccess` y `data/.htaccess`), que lo deniegan todo (`Require all denied`), como segunda barrera si se pierde la regla del raíz. Ahí están el código, `config/config-servidor.ini` con los datos de la base de datos, la clave privada del cifrado y `data/idiomas.ini`. Las reglas del raíz bloquean también una carpeta pública del sitio que se llame `config` o `data`. El `.htaccess` raíz también bloquea los `.sql`, `.md`, `.ini`, `.tpl` y `.ejemplo` y los archivos ocultos, como `.git/`. **Si el servidor no lee los `.htaccess`, no da ningún error: sirve esos archivos tal cual.**

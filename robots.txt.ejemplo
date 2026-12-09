@@ -1,3 +1,6 @@
+# Los rastreadores solo leen /robots.txt de la raíz del dominio.
+# Si el sitio está en una subcarpeta, este archivo va en la raíz del dominio, fuera de CFW,
+# y sus rutas llevan la subcarpeta (Disallow: /blog/admin/).
 User-Agent: *
 Disallow: /
 Disallow: /admin/
