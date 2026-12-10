@@ -419,7 +419,7 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 				$s_msg = $tplmsg->get();
 			}elseif($orm->update($a_datos,$id)){
 				$tplmsg->vars["color"] = "Green";
-				$tplmsg->vars["text"] = t("text_elemento_actualizado",array("Elemento" => ucfirst((string)$this->singular)));
+				$tplmsg->vars["text"] = t("text_elemento_actualizado",array("Elemento" => $this->singularMayuscula()));
 					
 				$this->guardarSubidas($orm,$id,$tplmsg);
 				
@@ -465,9 +465,9 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		if($orm instanceof Usuarios && $this->seQuedariaSinAcceso($id,array("borrado" => "1"))){
 			$tpl->vars["content"] = t("text_autobloqueo")."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
 		}elseif($orm->delete($id)){
-			$tpl->vars["content"] = t("text_borrado_ok",array("elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
+			$tpl->vars["content"] = t("text_borrado_ok",array("Elemento" => $this->singularMayuscula(), "elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
 		}else{
-			$tpl->vars["content"] = t("text_borrado_ko",array("elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
+			$tpl->vars["content"] = t("text_borrado_ko",array("Elemento" => $this->singularMayuscula(), "elemento" => $this->singular, "id" => escapar($id)))."<br/><a href='javascript:window.history.back();'>".t("text_volver")."</a>";
 		}
 		$orm->cerrar();
 		
@@ -634,6 +634,15 @@ class AdminHelperCFW extends Page implements PaginaAdmin{
 		http_response_code(400);
 		header("Content-Type: text/plain; charset=UTF-8");
 		die(escapar($s_texto));
+	}
+	
+	//Inicial en mayúscula, también acentuada si hay mbstring.
+	private function singularMayuscula(){
+		$s = (string)$this->singular;
+		if(function_exists("mb_strtoupper")){
+			return mb_strtoupper(mb_substr($s,0,1,"UTF-8"),"UTF-8").mb_substr($s,1,null,"UTF-8");
+		}
+		return ucfirst($s);
 	}
 	
 	

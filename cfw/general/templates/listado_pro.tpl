@@ -1,4 +1,5 @@
 <div class="panel-body">
+<div class="tabla_desplazable">
 <table id="tabla" name="tabla" width="100%" class="table table-striped sortable" data-url-edicion="{editfield_url}" data-csrf="{csrf}" data-error-edicion="{error_edicion}" data-error-conexion="{error_conexion}" data-sesion-caducada="{sesion_caducada}" data-texto-guardar="{texto_guardar}" data-texto-cancelar="{texto_cancelar}">
 <thead>
 <tr>
@@ -10,6 +11,7 @@
 </thead>
 {elementos}
 </table>
+</div>
 <script type="text/javascript">
 function borrar(s_url){
 	if(confirm({confirmar_borrado_json})){

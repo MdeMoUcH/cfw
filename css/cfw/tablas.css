@@ -57,6 +57,8 @@ code {
 table {
 	border-collapse: collapse;
 	table-layout: fixed;
+	/* Sin el anywhere de #content_m: no parte letra a letra */
+	overflow-wrap: break-word;
 }
 /* Ancha en móvil: se desplaza en vez de partir el texto */
 .tabla_desplazable {
@@ -70,14 +72,14 @@ table {
 
 
 td, th {
-	padding: 0.1em;
+	padding: 0.1em 0.5em;
 	/*border: 1px solid #CCC;
 	white-space: nowrap;
 	overflow: hidden;*/
 }
 
 .th_listado {
-	padding: 0.1em;
+	padding: 0.1em 0.5em;
 	border: 1px solid #CCC;
 }
 

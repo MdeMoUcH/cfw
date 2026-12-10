@@ -6,7 +6,7 @@ Qué necesita CFW, cómo crear un sitio con él, ponerlo en marcha y actualizarl
 - `mod_headers` sirve para que el `.htaccess` raíz añada las cabeceras de seguridad (`X-Frame-Options`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options` y `Referrer-Policy`) a lo que no pasa por PHP: estáticos, redirecciones y errores de Apache. Sin el módulo no se avisa de nada: esas respuestas salen sin ellas, y las páginas siguen protegidas porque las envía `index.php`.
 - La extensión `posix` se recomienda: sin ella no se comprueba el propietario de la clave privada (ver «Clave privada del cifrado»).
 - La extensión GD (con JPEG y PNG) solo hace falta para subir imágenes. Sin ella, `saveImage` devuelve `false`.
-- La extensión `mbstring` solo hace falta para `filtro_mysql_utf8`.
+- La extensión `mbstring` solo hace falta para `filtro_mysql_utf8` y para poner en mayúscula una inicial acentuada del `singular` en los avisos de `AdminHelper`; sin ella, solo las letras ASCII.
 - Si la base de datos no acepta la conexión en 5 s, o una lectura (también una consulta) tarda más de 30 s, falla esa conexión o esa consulta, con una línea `CFW:` en el log (en una consulta, `CFW: error en la consulta (error 2006)`). Si es la conexión o la comprobación de la sesión, las páginas con sesión responden 503. Los dos tiempos son fijos.
 
 ## Crear un sitio
